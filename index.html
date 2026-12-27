@@ -1,0 +1,261 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+    <title>Haris Farooq | AI undergraduate at GIKI</title>
+    <meta name="description" content="Haris Farooq studies Artificial Intelligence at GIKI and builds machine learning systems, web products and a chess engine. Walk into his hostel, up the stairs and into room 105." />
+    <meta name="theme-color" content="#31507c" />
+    <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='6' fill='%230f5a43'/%3E%3Cpath fill='%23f3ead2' d='M8 7h4v3h2V7h4v3h2V7h4v7H8zM10 15h12l1 7H9zM7 23h18v3H7z'/%3E%3C/svg%3E" />
+    <link rel="stylesheet" href="/src/style.css" />
+  </head>
+  <body>
+    <!-- Preloader: a knight tours the whole screen, one hop per bit of loading, then the
+         squares fold away in the order it visited them. Inline, so it is there at once. -->
+    <div class="tour" role="status" aria-label="Loading"></div>
+    <script>
+      (() => {
+        const el = document.querySelector('.tour')
+        const calm = matchMedia('(prefers-reduced-motion: reduce)').matches
+        const wide = innerWidth > innerHeight
+        const [C, R] = wide ? [8, 5] : [5, 8]
+        const size = Math.ceil(Math.max(innerWidth / C, innerHeight / R))
+        const left = (innerWidth - size * C) / 2
+        const top = (innerHeight - size * R) / 2
+        // Warnsdorff's rule: always hop to the square with the fewest ways on
+        const hops = [[1, 2], [2, 1], [2, -1], [1, -2], [-1, -2], [-2, -1], [-2, 1], [-1, 2]]
+        const walk = start => {
+          const seen = new Set([start])
+          const path = [start]
+          const next = n => hops.map(([a, b]) => [n % C + a, (n / C | 0) + b]).filter(([x, y]) => x >= 0 && y >= 0 && x < C && y < R).map(([x, y]) => y * C + x).filter(m => !seen.has(m))
+          for (;;) {
+            const go = next(path.at(-1)).sort((a, b) => next(a).length - next(b).length)[0]
+            if (go === undefined) return path
+            seen.add(go)
+            path.push(go)
+          }
+        }
+        let path = []
+        for (let s = 0; s < C * R && path.length < C * R; s++) {
+          const p = walk(s)
+          if (p.length > path.length) path = p
+        }
+        const cells = Array.from({ length: C * R }, (_, i) => {
+          const d = document.createElement('i')
+          d.className = (i % C + (i / C | 0)) % 2 ? 'dark' : ''
+          d.style.cssText = `left:${left + (i % C) * size}px;top:${top + (i / C | 0) * size}px;width:${size + 1}px;height:${size + 1}px`
+          el.append(d)
+          return d
+        })
+        const knight = document.createElement('b')
+        knight.style.cssText = `width:${size}px;height:${size}px`
+        knight.innerHTML = '<svg viewBox="-0.62 -1.32 1.24 1.5"><path transform="scale(1 -1)" d="M-.38 0H.38V.09Q.3 .13 .31 .2 .33 .34 .07 .56 .16 .64 .25 .57L.34 .6Q.42 .68 .37 .74L.2 .92 .09 1.09-.01 .97Q-.37 .86-.36 .44-.36 .26-.3 .16-.3 .12-.38 .09Z"/></svg>'
+        el.append(knight)
+        let n = -1
+        let goal = 1
+        let ended
+        const hop = () => {
+          if (n < Math.min(path.length, goal) - 1) {
+            n++
+            const i = path[n]
+            cells[i].classList.add('hit')
+            cells[i].textContent = n + 1
+            knight.style.transform = `translate(${left + (i % C) * size}px, ${top + (i / C | 0) * size}px)`
+            knight.firstChild.style.animation = 'none'
+            knight.firstChild.getBoundingClientRect()
+            knight.firstChild.style.animation = ''
+          }
+          if (ended && n >= path.length - 1) return leave()
+          setTimeout(hop, ended ? 45 : 130)
+        }
+        const leave = () => {
+          el.classList.add('gone')
+          document.documentElement.classList.remove('loading')
+          path.forEach((i, k) => (cells[i].style.animationDelay = `${calm ? 0 : k * 13}ms`))
+          ended()
+          setTimeout(() => el.remove(), 1300)
+        }
+        document.documentElement.classList.add('loading')
+        hop()
+        window.tour = {
+          // share of the loading that is done, 0 to 1
+          to: v => (goal = Math.max(goal, Math.ceil(v * path.length))),
+          end: () => new Promise(r => { goal = path.length; ended = r }),
+          drop: () => { el.remove(); document.documentElement.classList.remove('loading') }
+        }
+      })()
+    </script>
+    <noscript><style>.tour { display: none }</style></noscript>
+    <a class="skip" href="#contact">Skip to contact</a>
+    <nav class="nav" aria-label="Main">
+      <a class="home" href="#start">Haris Farooq</a>
+      <ul>
+        <li><a href="#work">Work</a></li>
+        <li><a href="#projects">Projects</a></li>
+        <li><a href="#chess">Chess</a></li>
+        <li><a href="#skills">Skills</a></li>
+        <li><a href="#contact">Contact</a></li>
+        <li><a href="#resume">Resume</a></li>
+      </ul>
+    </nav>
+    <canvas id="room" aria-hidden="true"></canvas>
+    <div class="scrim" aria-hidden="true"></div>
+    <div class="veil" aria-hidden="true"></div>
+
+    <main>
+      <section id="start" data-shot="yard" style="--len: 45">
+        <div class="copy">
+          <h1>Haris Farooq</h1>
+          <p class="lead">I study AI at GIKI and build software. Come see my room.</p>
+          <p class="cue">Scroll to walk in</p>
+        </div>
+      </section>
+
+      <section data-shot="climb" style="--len: 230" aria-hidden="true"></section>
+
+      <section id="room105" data-shot="room" style="--len: 90">
+        <div class="copy">
+          <h2>Room 105</h2>
+          <p>The yellow light never goes off.</p>
+        </div>
+      </section>
+
+      <section id="desk" data-shot="desk" style="--len: 50">
+        <div class="copy">
+          <h2>This is where I work</h2>
+        </div>
+      </section>
+
+      <section id="work" data-shot="side" data-side="collabin" style="--len: 100">
+        <div class="copy">
+          <h2>Collabin</h2>
+          <p class="role">Front End Developer</p>
+          <p>I worked on the new website and the iOS app.</p>
+        </div>
+      </section>
+
+      <section id="hammerhead" data-shot="side" data-side="hammerhead" style="--len: 100">
+        <div class="copy">
+          <h2>Team Hammerhead</h2>
+          <p class="role">Automation Team, since October 2024</p>
+          <p>Building for Shell Eco-marathon 2027. I led sponsorship outreach to 400+ organizations.</p>
+          <p class="links"><a href="https://hammerheadpak.com">Team website</a></p>
+        </div>
+      </section>
+
+      <section id="club" data-shot="sign" style="--len: 170">
+        <div class="copy">
+          <h2>GIKI Chess Club</h2>
+          <p class="role">Founder and President</p>
+          <p>170+ members, training every week.</p>
+        </div>
+      </section>
+
+      <section id="projects" data-shot="screen" data-screen="chess" style="--len: 70">
+        <div class="copy">
+          <h2>playMirSultan</h2>
+          <p>An engine that plays like Mir Sultan Khan, who beat Capablanca in 1930. Your scroll plays the last moves.</p>
+          <p class="links"><a href="https://playmirsultan.vercel.app">Play him</a><a href="https://github.com/HarisFarooq23/sultan-khan-engine">Code</a></p>
+        </div>
+      </section>
+
+      <section data-shot="screen" data-screen="bill" style="--len: 110">
+        <div class="copy">
+          <h2>Pasbaan</h2>
+          <p>AI agents that find what's unfair in your electricity bill or contract, in English and Urdu.</p>
+          <p class="links"><a href="https://pasbaan.vercel.app">Try it</a><a href="https://github.com/HarisFarooq23/pasbaan">Code</a></p>
+        </div>
+      </section>
+
+      <section data-shot="screen" data-screen="train" style="--len: 120">
+        <div class="copy">
+          <h2>Window Seat</h2>
+          <p>A pixel-art railway game through 10 cities in Pakistan. Co-developed.</p>
+          <p class="links"><a href="https://github.com/HarisFarooq23/window-seat">Code</a></p>
+        </div>
+      </section>
+
+      <section data-shot="screen" data-screen="oracle" style="--len: 110">
+        <div class="copy">
+          <h2>GitOracle</h2>
+          <p>Search over 1.8M+ GitHub repositories, with a guess at how hard each will be to work on.</p>
+          <p class="links"><a href="https://github.com/HarisFarooq23/Project_GitOracle">Code</a></p>
+        </div>
+      </section>
+
+      <section data-shot="screen" data-screen="market" style="--len: 110">
+        <div class="copy">
+          <h2>KSE-100 forecasting</h2>
+          <p>Calls Pakistan's stock market bearish, neutral or bullish with 76.5% accuracy. A team project.</p>
+          <p class="links"><a href="https://github.com/Sel68/kse-100-alpha">Code</a></p>
+        </div>
+      </section>
+
+      <section data-shot="screen" data-screen="files" style="--len: 90">
+        <div class="copy">
+          <h2>Also on this laptop</h2>
+          <ul class="list">
+            <li><a href="https://github.com/HarisFarooq23/Literature-Analysis">LLM Extract</a></li>
+            <li><a href="https://github.com/HarisFarooq23/GIKI-transit-automation-system">GIKI Transit</a></li>
+            <li><a href="https://gikichronicles.com">GIKI Chronicles</a></li>
+            <li><a href="https://github.com/HarisFarooq23/Spendr-">Spendr</a></li>
+          </ul>
+        </div>
+      </section>
+
+      <section id="chess" data-shot="wall" style="--len: 110">
+        <div class="copy">
+          <h2>The wall</h2>
+          <p>Best result so far: runner-up among 250+ players.</p>
+        </div>
+      </section>
+
+      <section id="skills" data-shot="pad" data-side-text="right" style="--len: 170">
+        <div class="copy">
+          <h2>What I work with</h2>
+        </div>
+        <dl class="sr">
+          <dt>Languages</dt>
+          <dd>Python, C++, C, SQL, R, TypeScript, JavaScript, HTML, CSS</dd>
+          <dt>Machine learning</dt>
+          <dd>Scikit-learn, XGBoost, LightGBM, BiLSTM, SVM, Transformers, NLP, NER</dd>
+          <dt>MLOps and data</dt>
+          <dd>Prefect, Deepchecks, GitHub Actions, Git, Pandas, NumPy, Matplotlib, Plotly</dd>
+          <dt>Web and databases</dt>
+          <dd>React, Vite, Flask, REST APIs, Streamlit, PostgreSQL, Firebase, Firestore</dd>
+        </dl>
+      </section>
+
+      <section id="studies" data-shot="shelf" style="--len: 60">
+        <div class="copy">
+          <h2>Where I studied</h2>
+          <p>GIKI and A-Levels on 100% merit scholarships.</p>
+        </div>
+        <dl class="sr">
+          <dt>GIKI, Topi</dt>
+          <dd>BS Artificial Intelligence, 100% merit scholarship</dd>
+          <dt>Highbrow College, Karachi</dt>
+          <dd>A-Levels: 2 A's, 1 B, 100% merit scholarship</dd>
+          <dt>Beaconhouse School System, Karachi</dt>
+          <dd>O-Levels: 4 A*'s, 3 A's</dd>
+        </dl>
+      </section>
+
+      <section id="contact" data-shot="night" data-screen="yourMove" style="--len: 40">
+        <div class="copy">
+          <h2>Your move.</h2>
+          <p class="mail"><a href="mailto:harisfarooqbuilds@gmail.com">harisfarooqbuilds@gmail.com</a></p>
+          <p class="links"><a href="https://www.linkedin.com/in/harisfarooq23/">LinkedIn</a><a href="https://github.com/HarisFarooq23">GitHub</a></p>
+        </div>
+      </section>
+
+      <section id="resume" data-shot="paper" style="--len: 130">
+        <div class="copy">
+          <h2>My resume</h2>
+          <p class="links"><a href="/Haris_Farooq_Resume.pdf" target="_blank" rel="noopener">Open resume</a><a href="/Haris_Farooq_Resume.pdf" download>Download PDF</a></p>
+        </div>
+      </section>
+    </main>
+    <script type="module" src="/src/main.js"></script>
+  </body>
+</html>
