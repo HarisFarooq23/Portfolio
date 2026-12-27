@@ -4,6 +4,8 @@ import * as THREE from 'three'
 import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js'
 import * as art from './art.js'
 import { W, H } from './screens.js'
+import { buildBooks } from './books.js'
+import { buildLetter } from './letter.js'
 import { buildBedroom } from './bedroom.js'
 
 const FLOOR = -5.2
@@ -52,10 +54,16 @@ export function buildRoom(scene) {
   box(11.5, 0.7, 0.2, darkWood, 0, -0.62, 2.85)
   box(0.3, 5, 5.8, darkWood, -5.5, -2.75, 0)
   box(0.3, 5, 5.8, darkWood, 5.6, -2.75, 0)
-  box(11.6, 5.4, 3, darkWood, 0.1, 8.3, -1.5)
+  // open shelf: two bays, the left one with a shelf across its middle
+  const shelfWood = std('#ffffff', { map: art.texture(art.wood({ base: '#6b3f22', dark: '#371c0d', light: '#8f5a33', seed: 61 })), roughness: 0.6 })
+  const SX = 0.1
+  box(11.6, 5.4, 0.1, darkWood, SX, 8.3, -2.93)
+  box(11.6, 0.22, 3, shelfWood, SX, 5.71, -1.5)
+  box(11.6, 0.2, 3, shelfWood, SX, 10.9, -1.5)
+  ;[SX - 5.72, -1.75, SX + 5.72].forEach(x => box(0.16, 5.2, 2.96, shelfWood, x, 8.3, -1.5))
+  box(3.7, 0.16, 2.9, shelfWood, -3.7, 8.35, -1.5)
   const under = add(new THREE.PlaneGeometry(11.4, 3), std('#ffffff', { map: art.texture(art.wood({ base: '#c79055', dark: '#7a4a1f', light: '#e0b077', seed: 19 })) }), 0.1, 5.58, -1.5, scene, false)
   under.rotation.x = Math.PI / 2
-  for (let i = -1; i <= 1; i++) box(0.03, 5, 0.02, std('#080504'), i * 2.9, 8.3, 0.01)
 
   // ---------- tube light wrapped in yellow cellophane ----------
   const tube = new THREE.Group()
@@ -225,7 +233,7 @@ export function buildRoom(scene) {
 
   const silver = std('#b9b7b2', { roughness: 0.35, metalness: 0.5 })
   const lap2 = new THREE.Group()
-  lap2.position.set(-3.05, 0.05, -1.1)
+  lap2.position.set(-2.95, 0.05, -1.45)
   lap2.rotation.y = 0.2
   scene.add(lap2)
   box(2.0, 0.07, 1.25, silver, 0, 0, 0.35, lap2, 0.03)
@@ -267,27 +275,21 @@ export function buildRoom(scene) {
   const cable = new THREE.CatmullRomCurve3([V(2.1, 0.12, 0.8), V(2.12, 0.04, 0.4), V(1.8, 0.04, 0.05), V(1.35, 0.04, 0.12), V(1.3, 0.05, -0.3), V(1.75, 0.09, -0.45), V(2.05, 0.05, -0.85), V(1.8, 0.05, -1.35), V(1.35, 0.35, -1.2), V(0.95, 0.72, -0.85)])
   add(new THREE.TubeGeometry(cable, 120, 0.025, 7), std('#e2ddd2'))
 
-  // ---------- bottle, notepad, keys, watch ----------
-  const bottle = add(new THREE.LatheGeometry([[0, 0], [0.31, 0], [0.33, 0.04], [0.33, 1.35], [0.3, 1.5], [0.22, 1.66], [0.22, 1.7]].map(p => new THREE.Vector2(...p)), 40), std('#141414', { roughness: 0.32, metalness: 0.2 }), -4.65, 0, -0.75)
-  add(new THREE.CylinderGeometry(0.2, 0.235, 0.34, 32), std('#0d0d0d', { roughness: 0.5 }), 0, 1.88, 0, bottle)
-  add(new THREE.CylinderGeometry(0.228, 0.228, 0.03, 32), silver, 0, 1.7, 0, bottle)
-  for (let i = 0; i < 6; i++) {
-    const a = 0.35
-    const b = box(0.15, 0.09, 0.01, std('#77736a'), Math.sin(a) * 0.33, 0.55 + i * 0.12, Math.cos(a) * 0.33, bottle)
-    b.rotation.y = a
-  }
+  // ---------- bottle, notebook, watch and keys, as they lie in the photo ----------
+  const bottle = add(new THREE.LatheGeometry([[0, 0], [0.37, 0], [0.38, 0.05], [0.33, 0.14], [0.33, 1.75], [0.3, 1.9], [0.23, 2.05], [0.23, 2.1]].map(p => new THREE.Vector2(...p)), 40), std('#141414', { roughness: 0.32, metalness: 0.2 }), 5.15, 0, -1.0)
+  add(new THREE.CylinderGeometry(0.21, 0.25, 0.4, 32), std('#0d0d0d', { roughness: 0.5 }), 0, 2.3, 0, bottle)
+  add(new THREE.CylinderGeometry(0.238, 0.238, 0.03, 32), silver, 0, 2.1, 0, bottle)
 
-  const mat = add(new THREE.CylinderGeometry(0.95, 0.95, 0.03, 40), std('#1d1713', { roughness: 1 }), -4.5, 0.015, 0.95)
-  mat.scale.z = 1.05
   const pad = new THREE.Group()
-  pad.position.set(-4.55, 0.04, 0.9)
-  pad.rotation.y = 0.28
+  pad.position.set(-2.45, 0.01, 1.3)
+  pad.rotation.y = -0.2
+  pad.scale.setScalar(1.3)
   scene.add(pad)
-  const paper = std('#efe9d8', { roughness: 0.95 })
-  box(0.9, 0.16, 1.2, paper, 0, 0.08, 0, pad)
+  const paper = std('#f4f0e4', { roughness: 0.95 })
+  box(0.9, 0.07, 1.2, paper, 0, 0.035, 0, pad)
   const pages = [0, 1, 2].map(i => {
     const hinge = new THREE.Group()
-    hinge.position.set(0, 0.178 - i * 0.005, -0.6)
+    hinge.position.set(0, 0.088 - i * 0.005, -0.6)
     pad.add(hinge)
     const g = new THREE.PlaneGeometry(0.9, 1.2)
     g.rotateX(-Math.PI / 2)
@@ -298,46 +300,93 @@ export function buildRoom(scene) {
   })
   animated.pages = pages
   for (let i = 0; i < 9; i++) {
-    const r = add(new THREE.TorusGeometry(0.06, 0.012, 6, 16), steel, -0.38 + i * 0.095, 0.17, -0.6, pad)
+    const r = add(new THREE.TorusGeometry(0.05, 0.01, 6, 16), steel, -0.38 + i * 0.095, 0.08, -0.6, pad)
     r.rotation.y = Math.PI / 2
   }
-  const brass = std('#b08d4f', { roughness: 0.35, metalness: 0.8 })
-  ;[[-3.86, 1.35, 0.4], [-3.8, 1.2, 1.3]].forEach(([x, z, r]) => {
-    const k = new THREE.Group()
-    k.position.set(x, 0.05, z)
-    k.rotation.y = r
-    scene.add(k)
-    const head = add(new THREE.TorusGeometry(0.08, 0.025, 8, 20), brass, 0, 0, 0, k)
-    head.rotation.x = Math.PI / 2
-    box(0.3, 0.025, 0.05, brass, 0.22, 0, 0, k)
-    box(0.04, 0.025, 0.06, brass, 0.33, 0, 0.05, k)
-  })
+  const pen = new THREE.Group()
+  pen.position.set(-1.62, 0.06, 1.15)
+  pen.rotation.set(Math.PI / 2, 0, 0.35)
+  scene.add(pen)
+  add(new THREE.CylinderGeometry(0.045, 0.045, 0.62, 14), std('#dfe6ee', { roughness: 0.3 }), 0, 0, 0, pen)
+  add(new THREE.CylinderGeometry(0.05, 0.05, 0.36, 14), std('#1f4fa8', { roughness: 0.35 }), 0, -0.45, 0, pen)
+  const jotter = box(0.75, 0.18, 0.6, std('#d8b983', { roughness: 0.9 }), -3.95, 0.09, 0.95)
+  jotter.rotation.y = -0.4
 
+  // his painting of the yellow car, propped against the corner
+  const painting = new THREE.Group()
+  painting.position.set(-4.72, 0, 0.15)
+  painting.rotation.set(0, 0.62, 0)
+  scene.add(painting)
+  const stretched = new THREE.Group()
+  stretched.rotation.set(-0.24, 0, 0.0)
+  painting.add(stretched)
+  box(1.86, 2.5, 0.1, std('#d9b98f'), 0, 1.25, -0.06, stretched)
+  add(new THREE.PlaneGeometry(1.86, 2.5), std('#ffffff', { map: art.texture(art.carPainting()), roughness: 0.7 }), 0, 1.25, 0.001, stretched, false)
+
+  // torn cardboard and ribbon on the two walls
+  const torn = (seed, w, h, x, y, z, ry) => {
+    const m = add(new THREE.PlaneGeometry(w, h), std('#ffffff', { map: art.texture(art.cardboard(seed)), alphaTest: 0.5, roughness: 1, side: THREE.DoubleSide }), x, y, z)
+    m.rotation.y = ry
+  }
+  torn(3, 1.9, 1.9, -5.64, 3.75, 0.1, Math.PI / 2)
+  torn(8, 2.6, 2.1, 4.55, 3.85, -2.94, 0)
+
+  // three books that never make it back to the shelf
+  const pile = new THREE.Group()
+  pile.position.set(3.85, 0, -0.35)
+  pile.rotation.y = -0.16
+  scene.add(pile)
+  ;[['RUMI', '#c2202b', '#2a0608', 1.95, 0.27, 0.06], ['METAPHYSICS', '#7b7e80', '#ffffff', 1.75, 0.26, -0.03], ['POETICS', '#1f7f83', '#eaf4ee', 1.7, 0.13, -0.12]].reduce((y, [t, bg, fg, w, h, turn]) => {
+    const b = new THREE.Group()
+    b.position.y = y + h / 2
+    b.rotation.y = turn
+    pile.add(b)
+    box(w - 0.03, h - 0.05, 1.12, paper, 0.02, 0, -0.02, b)
+    ;[-1, 1].forEach(s => box(w, 0.025, 1.18, std(bg, { roughness: 0.6 }), 0, (s * (h - 0.025)) / 2, 0, b))
+    const strip = add(new THREE.PlaneGeometry(w, h), std('#ffffff', { map: art.texture(art.label(t, bg, fg, w / h)), roughness: 0.6 }), 0, 0, 0.592, b)
+    strip.castShadow = false
+    if (t === 'POETICS') {
+      const top = add(new THREE.PlaneGeometry(w, 1.18), std('#ffffff', { map: art.texture(art.poeticsTop()), roughness: 0.7 }), 0, h / 2 + 0.002, 0, b, false)
+      top.rotation.x = -Math.PI / 2
+    }
+    return y + h
+  }, 0)
+
+  // brown mat with the steel watch and the keys
+  const deskMat = box(2.5, 0.06, 2.3, std('#ffffff', { map: art.texture(art.rug()), roughness: 1 }), 4.3, 0.03, 1.72)
   const watch = new THREE.Group()
-  watch.position.set(-2.55, 0.27, 0.95)
-  watch.rotation.set(0, 0.5, 0)
+  watch.position.set(4.55, 0.33, 1.75)
+  watch.rotation.y = -0.45
   scene.add(watch)
-  const links = 22
-  for (let i = 0; i < links; i++) {
-    const a = (i / links) * Math.PI * 2
-    const l = box(0.075, 0.03, 0.2, i % 2 ? brass : silver, Math.cos(a) * 0.3, Math.sin(a) * 0.24, 0, watch, 0.01)
+  const steelLink = std('#c4c6c8', { roughness: 0.28, metalness: 0.75 })
+  for (let i = 0; i < 24; i++) {
+    const a = (i / 24) * Math.PI * 2
+    const l = box(0.085, 0.035, 0.24, i % 2 ? steelLink : silver, Math.cos(a) * 0.36, Math.sin(a) * 0.27, 0, watch, 0.01)
     l.rotation.z = a + Math.PI / 2
   }
-  const dial = add(new THREE.CylinderGeometry(0.17, 0.17, 0.06, 32), brass, -0.27, 0.13, 0, watch)
-  dial.rotation.z = 1.05
-  add(new THREE.CylinderGeometry(0.14, 0.14, 0.065, 32), std('#efe9d8'), 0, 0, 0, dial)
-
-  // ---------- desk mat and earbuds ----------
-  const deskMat = box(2.3, 0.03, 2.5, std('#2a1a12', { roughness: 1 }), 4.35, 0.016, 1.55)
-  deskMat.rotation.y = -0.05
-  const buds = new THREE.SphereGeometry(0.34, 32, 20)
-  buds.scale(1, 0.52, 0.85)
-  const budsCase = add(buds, std('#101012', { roughness: 0.22, metalness: 0.3 }), 4.0, 0.2, 1.95)
+  const dial = add(new THREE.CylinderGeometry(0.25, 0.25, 0.08, 36), steelLink, -0.2, 0.24, 0.02, watch)
+  dial.rotation.z = 0.5
+  add(new THREE.CylinderGeometry(0.2, 0.2, 0.086, 36), std('#101215', { roughness: 0.25 }), 0, 0, 0, dial)
+  ;[[0, 0.11], [0.09, -0.06], [-0.09, -0.06]].forEach(([a, b]) => add(new THREE.TorusGeometry(0.045, 0.006, 6, 18), steelLink, a, 0.045, b, dial).rotation.x = Math.PI / 2)
+  box(0.012, 0.004, 0.14, std('#ffffff'), 0, 0.047, 0.05, dial)
+  const brass = std('#a9abad', { roughness: 0.35, metalness: 0.8 })
+  ;[[3.62, 2.2, 0.4], [3.72, 2.05, 1.3]].forEach(([x, z, r]) => {
+    const k = new THREE.Group()
+    k.position.set(x, 0.1, z)
+    k.rotation.y = r
+    scene.add(k)
+    const head = add(new THREE.TorusGeometry(0.1, 0.026, 8, 20), brass, 0, 0, 0, k)
+    head.rotation.x = Math.PI / 2
+    box(0.3, 0.025, 0.05, brass, 0.24, 0, 0, k)
+    box(0.04, 0.025, 0.06, brass, 0.35, 0, 0.05, k)
+  })
+  const fob = add(new THREE.CylinderGeometry(0.15, 0.15, 0.05, 24), std('#1c62c4', { roughness: 0.3 }), 3.95, 0.1, 2.32)
+  const buds = fob
 
   // ---------- club sign, and the king who leaves it ----------
   const R = 1.72
   const sign = new THREE.Group()
-  sign.position.set(3.85, R - 0.03, -2.35)
+  sign.position.set(3.75, R - 0.03, -2.35)
   sign.rotation.set(-0.2, 0, 0)
   scene.add(sign)
   const face = new THREE.MeshStandardMaterial({ map: art.texture(art.signFace()), roughness: 0.75 })
@@ -366,7 +415,7 @@ export function buildRoom(scene) {
   const ghost = add(new THREE.ShapeGeometry(ghostShape), std('#a3b3a2'), -0.62, -1.24, 0.054, sign, false)
   ghost.rotation.z = -0.06
   const from = { p: flat.getWorldPosition(V()), q: flat.getWorldQuaternion(new THREE.Quaternion()) }
-  const to = { p: V(2.75, 0, -0.2), q: new THREE.Quaternion() }
+  const to = { p: V(2.35, 0, 0.55), q: new THREE.Quaternion() }
   const ease = t => t * t * (3 - 2 * t)
   const c01 = v => Math.min(1, Math.max(0, v))
   animated.king = p => {
@@ -383,15 +432,45 @@ export function buildRoom(scene) {
   animated.kingObject = king
 
 
-  // ---------- resume: slides onto the mat and nudges the earbuds out of the way ----------
-  const sheet = add(new THREE.PlaneGeometry(1.58, 2.234), std('#ffffff', { roughness: 0.95 }), 4.4, 0.04, 1.5)
-  sheet.rotation.set(-Math.PI / 2, 0, -0.03)
-  animated.sheet = p => {
-    sheet.visible = p > 0
-    sheet.position.z = 1.5 + Math.pow(1 - p, 3) * 4
-    budsCase.position.x = 4 - 1.25 * Math.max(0, p * 1.6 - 0.6)
+  // ---------- the shelf over the desk ----------
+  const books = buildBooks(scene, 2.05, 5.83, -0.42)
+  animated.books = books
+  const things = new THREE.Group()
+  scene.add(things)
+  // left bay: notebooks below, a mug and a purple folder above
+  ;[['#e9e4d8', 2.2, 0.16], ['#2c3a4c', 2.3, 0.2], ['#f1ede2', 2.0, 0.24]].reduce((y, [c, w, h], i) => {
+    box(w, h, 1.6, std(c), -3.9 + i * 0.06, y + h / 2, -1.5, things, 0.02).rotation.y = i * 0.04
+    return y + h
+  }, 5.83)
+  box(0.12, 1.5, 1.1, std('#e3b21f'), -2.2, 6.6, -1.3, things).rotation.z = -0.1
+  box(0.7, 0.42, 0.5, std('#b98a52'), -4.1, 6.64, -1.4, things, 0.04)
+  const mug = add(new THREE.CylinderGeometry(0.42, 0.38, 0.95, 26), std('#1d2a3d', { roughness: 0.35 }), -2.75, 8.92, -1.2, things)
+  const ear = add(new THREE.TorusGeometry(0.24, 0.06, 8, 20), mug.material, 0.45, 0, 0, mug)
+  ear.scale.x = 0.8
+  box(0.22, 1.7, 1.3, std('#5b2b6e'), -5.1, 9.28, -1.4, things)
+  box(1.1, 0.9, 0.9, std('#cfc8ba', { roughness: 1 }), -4.2, 8.88, -1.7, things, 0.2)
+  // right bay, behind the books: a yellow bag, a jar and a rolled umbrella
+  const bagGeo = new THREE.SphereGeometry(0.75, 22, 14)
+  const bg = bagGeo.attributes.position
+  for (let i = 0; i < bg.count; i++) {
+    const k = 1 + Math.sin(bg.getX(i) * 9 + bg.getY(i) * 5) * 0.16 + Math.sin(bg.getY(i) * 11 + bg.getZ(i) * 7) * 0.05
+    bg.setXYZ(i, bg.getX(i) * 1.35 * k, bg.getY(i) * 0.75 * k, bg.getZ(i) * 0.55 * k)
   }
-  animated.sheet(0)
+  bagGeo.computeVertexNormals()
+  add(bagGeo, std('#8d8a3a', { roughness: 0.6 }), 1.2, 6.3, -2.42, things)
+  const jar = add(new THREE.CylinderGeometry(0.33, 0.33, 0.8, 26), std('#8a3315', { roughness: 0.18 }), 3.5, 6.23, -2.5, things)
+  add(new THREE.CylinderGeometry(0.34, 0.34, 0.16, 26), std('#ded9cc', { roughness: 0.4, metalness: 0.4 }), 0, 0.46, 0, jar)
+  add(new THREE.CylinderGeometry(0.336, 0.336, 0.36, 26), std('#efe8d8'), 0, -0.05, 0, jar)
+  const brolly = add(new THREE.CylinderGeometry(0.2, 0.3, 2.6, 18), std('#2b2c30'), -0.3, 6.13, -2.5, things)
+  brolly.rotation.set(0, 0, Math.PI / 2)
+  // the tube sits below the shelf, so it needs a little light of its own
+  const shelfLight = new THREE.PointLight('#ffd08a', 0, 9, 1.4)
+  shelfLight.position.set(1.4, 8.2, 3.2)
+  scene.add(shelfLight)
+
+  // ---------- resume ----------
+  const letter = buildLetter(scene)
+  animated.letter = letter
 
   // ---------- the rest of the room ----------
   const bedroom = buildBedroom(scene)
@@ -408,10 +487,11 @@ export function buildRoom(scene) {
       glowLight.intensity = 1.5 + 9 * (1 - v)
       mouseLight.intensity = 0.7 + 1.6 * (1 - v)
       ambient.intensity = 0.3 + 0.35 * v
+      shelfLight.intensity = 16 * v
       bedroom.level(v)
     },
     shadowsDirty: () => (spot.shadow.needsUpdate = true)
   }
 
-  return { animated, prints, main, side, lights, sign, pad, knightSpot, lap, lap2, wrap, bottle, watch, mouse, led, mouseLight, buds: budsCase, sheet }
+  return { animated, prints, main, side, lights, sign, pad, knightSpot, lap, lap2, wrap, bottle, watch, mouse, led, mouseLight, buds, letter, books }
 }

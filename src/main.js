@@ -1,4 +1,4 @@
-import '@fontsource-variable/archivo/wdth.css'
+import '@fontsource-variable/inter/wght.css'
 import '@fontsource/gochi-hand/400.css'
 import * as THREE from 'three'
 import Lenis from 'lenis'
@@ -6,7 +6,9 @@ import { buildRoom } from './room.js'
 import { buildYard } from './yard.js'
 import { buildHall, WELL } from './hall.js'
 import { span, lerp } from './kit.js'
-import { MAIN, SIDE, W, H } from './screens.js'
+import { PAPER as LETTER } from './letter.js'
+import { BOOKS as TITLES } from './books.js'
+import { MAIN, W, H, loadPages } from './screens.js'
 import { splitCopy } from './text.js'
 import { buildNav } from './nav.js'
 import { buildInteract } from './interact.js'
@@ -38,7 +40,7 @@ async function start() {
 
   // canvas textures need the fonts first, but a slow font must not block the page
   await Promise.race([
-    Promise.all(['400 30px "Archivo Variable"', '800 60px "Archivo Variable"', '60px "Gochi Hand"'].map(f => document.fonts.load(f))).catch(() => {}),
+    Promise.all(['400 30px "Inter Variable"', '900 60px "Inter Variable"', '60px "Gochi Hand"'].map(f => document.fonts.load(f))).catch(() => {}),
     new Promise(r => setTimeout(r, 2500))
   ])
 
@@ -59,7 +61,7 @@ async function start() {
   tour.to(0.34)
   await breathe()
   const room = buildRoom(scene)
-  const { bedroom } = room.animated
+  const { bedroom, books, letter } = room.animated
   scene.updateMatrixWorld(true)
   tour.to(0.5)
   await breathe()
@@ -73,21 +75,21 @@ async function start() {
     room: { centre: true, fov: [56, 80] },
     desk: { t: V(0, 2.0, -1), d: V(0.2, 0.2, 1), w: 12.6, h: 8, max: 16.5, pan: [-2.3, 2.6, 0] },
     screen: { t: at(room.main.mesh), d: facing(room.main.mesh, V(0.04, 0.02, 0)), w: 2.75, h: 2.2 },
-    side: { t: at(room.side.mesh), d: facing(room.side.mesh, V(0.06, 0.02, 0)), w: 2.05, h: 1.65 },
     wall: { t: V(-1.35, 3.05, -2.9), d: V(0.12, -0.02, 1), w: 7.8, h: 3.2, max: 13, pan: [-2.7, 2.3, 0.35] },
     sign: { t: V(3.5, 1.5, -1.6), d: V(-0.08, 0.15, 1), w: 4.7, h: 4.9 },
-    pad: { t: at(room.pad).add(V(0.12, 0.1, 0)), d: V(0.3, 1.15, 0.75), w: 1.55, h: 1.6 },
+    pad: { t: at(room.pad).add(V(0.12, 0.1, 0)), d: V(0.2, 1.15, 0.75), w: 2.0, h: 2.1 },
+    books: { t: V(2.05, 7.15, 0), d: V(0.02, -0.05, 1), w: 5.4, h: 3.5 },
     shelf: { t: V(20, 1.25, 13.5), d: V(-1, 0.2, -0.16), w: 5.4, h: 4.6 },
     night: { t: V(0.3, 1.5, -0.4), d: V(0.32, 0.17, 1), w: 6.4, h: 4.8, max: 15 },
-    paper: { t: at(room.sheet).setZ(1.5), d: V(0, 1, 0.24), w: 1.76, h: 1.1, read: 0.56 }
+    paper: { t: letter.UP.clone(), d: V(0, 0, 1), w: LETTER.w * 1.12, h: LETTER.h * 1.1, read: true }
   }
   const page = new THREE.TextureLoader().loadAsync(resumePage).then(map => {
     map.colorSpace = THREE.SRGBColorSpace
     map.anisotropy = 8
-    room.sheet.material.map = map
-    room.sheet.material.needsUpdate = true
-    renderer.initTexture(map) // upload now, not when the sheet first slides in
+    letter.front(map)
+    renderer.initTexture(map) // upload now, not when the letter first opens
   }).catch(() => {})
+  const pages = loadPages()
   Object.values(SHOTS).forEach(s => s.d?.normalize())
 
   const sections = [...document.querySelectorAll('section[data-shot]')].map(el => ({
@@ -96,7 +98,6 @@ async function start() {
     shot: SHOTS[el.dataset.shot],
     name: el.dataset.shot,
     screen: el.dataset.screen,
-    side: el.dataset.side,
     right: el.dataset.sideText === 'right',
     pos: V(0, 0, 0)
   }))
@@ -148,6 +149,8 @@ async function start() {
       const { t, d, w: sw, h: sh, max = 99 } = s.shot
       const dist = Math.min(max, Math.max(sh / (k * ah), sw / (k * camera.aspect * aw)))
       s.pos.copy(t).addScaledVector(d, dist)
+      // how far the camera moves in to read the resume once it is open
+      if (s.shot.read) s.near = dist - (sw * (portrait ? 0.92 : 0.84)) / (k * camera.aspect * aw)
       if (s.shot.centre) {
         s.pos.y = 2.3 // eye height on the road, however far back a tall screen has to stand
         continue
@@ -168,7 +171,7 @@ async function start() {
     state.k = i < sections.length - 1 ? c01((y - s.top - s.hold) / (sections[i + 1].top - s.top - s.hold)) : 0
   }
   const indexOf = n => sections.findIndex(s => s.name === n)
-  const [YARD, CLIMB, ROOM, DESK, WALL, SIGN, PAD, NIGHT, PAPER] = ['yard', 'climb', 'room', 'desk', 'wall', 'sign', 'pad', 'night', 'paper'].map(indexOf)
+  const [YARD, CLIMB, ROOM, DESK, WALL, SIGN, PAD, NIGHT, PAPER, BOOKS] = ['yard', 'climb', 'room', 'desk', 'wall', 'sign', 'pad', 'night', 'paper', 'books'].map(indexOf)
   // progress through one section, clamped before and after it
   const through = i => (state.i < i ? 0 : state.i > i ? 1 : state.p)
 
@@ -196,8 +199,8 @@ async function start() {
   // tall screens can't fit the wide shots, so scrolling pans across them: [from x, to x, lift]
   const slide = V(0, 0, 0)
   const panned = (s, p) => {
-    // on wide screens the resume is framed close, and scrolling reads down the page
-    if (s.shot.read) return slide.set(0, 0, portrait ? -0.3 : s.shot.read * (2 * ease(p) - 1))
+    // once the resume has unfolded, move in and read down the page
+    if (s.shot.read) return slide.set(0, LETTER.h * lerp(0, 0.27, ease(span(p, 0.5, 0.64))) - LETTER.h * 0.54 * ease(span(p, 0.66, 1)), 0)
     const pan = portrait && s.shot.pan
     return pan ? slide.set(pan[0] + (pan[1] - pan[0]) * ease(p), pan[2], 0) : slide.set(0, 0, 0)
   }
@@ -221,7 +224,7 @@ async function start() {
   let shadowKey = ''
   let drawn = ''
   let lastOwn = null
-  const IDLE = { train: 12, hammerhead: 12, oracle: 8, code: 4 }
+  const IDLE = { code: 4 }
 
   function paint(target, fn, p, t) {
     target.ctx.setTransform(1, 0, 0, 1, 0, 0)
@@ -255,8 +258,9 @@ async function start() {
       shift.copy(panned(a, p)).multiplyScalar(1 - e).addScaledVector(panned(b, 0), e)
       if (a === b) shift.copy(panned(a, p))
       // keep drifting in slowly while a section is held, so the camera never stops dead
-      if (!calm.matches && i > ROOM) pos.addScaledVector(drift.subVectors(a.shot.t, a.pos), 0.05 * p * (1 - e))
+      if (!calm.matches && i > ROOM && !a.shot.read) pos.addScaledVector(drift.subVectors(a.shot.t, a.pos), 0.05 * p * (1 - e))
       pos.add(shift)
+      if (a.shot.read) pos.z -= Math.max(0, a.near) * ease(span(p, 0.5, 0.64))
       aim.add(shift)
       if (a.shot !== b.shot && i > ROOM) {
         const far = a.pos.distanceTo(b.pos)
@@ -295,22 +299,23 @@ async function start() {
       if (!calm.matches) bedroom.live(Math.min(0.1, t - lastT))
       bedroom.shut.visible = i > CLIMB
     }
-    lastT = t
     // stepping out of the daylight and into the stairwell
     const dim = calm.matches ? 0 : inYard ? span(k, 0.84, 1) : inHall ? 1 - span(p, 0, 0.07) : 0
     veil.style.opacity = dim.toFixed(3)
     const knightP = ease(c01(through(WALL) * 1.7))
     room.animated.knight.scale.z = 0.01 + knightP * 1.7
-    const sheetP = i === NIGHT ? c01((k - 0.3) / 0.6) : i === PAPER ? 1 : 0
-    // the king steps back into his sign so he isn't standing over the resume
-    const kingP = through(SIGN) * (1 - c01(sheetP * 1.4))
+    const kingP = through(SIGN)
     room.animated.king(kingP)
-    room.animated.sheet(sheetP)
+    // the letter leaves the desk on the way to the last section, then opens
+    const lift = i === NIGHT ? span(k, 0.15, 0.95) : i === PAPER ? 1 : 0
+    letter.update(calm.matches ? Math.round(lift) : lift, i === PAPER ? (calm.matches ? 1 : span(p, 0.02, 0.5)) : 0)
+    if (books.update(through(BOOKS), calm.matches ? 9 : Math.min(0.1, t - lastT))) room.lights.shadowsDirty()
+    lastT = t
     const pads = through(PAD)
     const flips = span(pads, 0.26, 0.42) + span(pads, 0.6, 0.76)
     room.animated.pages.forEach((g, n) => (g.rotation.x = n < 2 ? -ease(c01(flips - n)) * 2.9 : 0))
 
-    const key = [knightP.toFixed(3), kingP.toFixed(3), sheetP.toFixed(3), flips.toFixed(2)].join()
+    const key = [knightP.toFixed(3), kingP.toFixed(3), flips.toFixed(2)].join()
     if (key !== shadowKey) {
       shadowKey = key
       room.lights.shadowsDirty()
@@ -319,17 +324,16 @@ async function start() {
     // screens: whichever section owns the camera decides what is running
     const own = e > 0.5 ? b : a
     const ownP = own === a ? p : 0
-    const program = own.screen || (own.side ? null : 'code')
-    const sideProgram = own.side || null
+    const program = own.screen || 'code'
     // the main laptop dims once the story has moved on to the rest of the desk
     room.main.mat.color.setScalar(own.screen || i <= DESK ? 1 : 0.22)
-    const follows = own.screen || own.side ? ownP.toFixed(3) : ''
-    const now = `${program}${sideProgram}${follows}`
+    const follows = own.screen ? ownP.toFixed(3) : ''
+    const now = program + follows
     // Sending a repainted screen to the GPU is the costliest thing in a frame. So: at most
     // 20 a second while its content follows the scroll, a few a second for the programs
     // that move on their own, and otherwise not at all.
     // Nothing moves on its own while the camera is travelling.
-    const idle = calm.matches || k > 0 ? 0 : IDLE[sideProgram || program] || 0
+    const idle = calm.matches || k > 0 ? 0 : IDLE[program] || 0
     const wait = now !== drawn ? 1 / 20 : idle ? 1 / idle : Infinity
     const repaint = inRoom && (own !== lastOwn || t - lastScreen > wait)
     if (repaint) {
@@ -337,9 +341,7 @@ async function start() {
       drawn = now
       lastScreen = t
       const time = calm.matches ? 0 : t
-      if (program) paint(room.main, MAIN[program], ownP, time)
-      if (sideProgram) paint(room.side, SIDE[sideProgram], ownP, time)
-      room.side.mesh.visible = !!sideProgram
+      paint(room.main, MAIN[program], ownP, time)
     }
 
     // the prints move like stop-motion, one print at a time
@@ -348,6 +350,8 @@ async function start() {
       lastPrint = step
       room.prints[step % room.prints.length].draw(step)
     }
+
+    document.documentElement.classList.toggle('reading', i === PAPER && p > 0.5)
 
     const right = (a.right ? 1 : 0) + ((b.right ? 1 : 0) - (a.right ? 1 : 0)) * e
     scrim.style.setProperty('--r', right.toFixed(3))
@@ -408,7 +412,8 @@ async function start() {
     tour.to(done)
     await breathe()
   }
-  await page
+  await Promise.all([page, pages])
+  letter.textures.forEach(u => renderer.initTexture(u.value))
   // time a few real frames, then pick the resolution this machine can draw at 60 fps
   const gl = renderer.getContext()
   const pixel = new Uint8Array(4)
@@ -430,6 +435,8 @@ async function start() {
   const interact = buildInteract({
     camera, room, yard, hall, flicker,
     go: nav.go,
+    // scroll to where this book faces you
+    goBook: n => nav.to(sections[BOOKS].top + sections[BOOKS].hold * ((n + 0.5) / TITLES.length)),
     onPoke: () => [room.lights, bedroom, yard, hall].forEach(l => l.shadowsDirty()),
     current: () => {
       const { i, p, k } = state
@@ -437,6 +444,8 @@ async function start() {
       return { s: sections[n], p: n === i ? p : 0, where: i === YARD ? 'yard' : i === CLIMB && k < 0.6 ? 'hall' : 'in' }
     }
   })
+  const readButton = document.querySelector('.read')
+  readButton.addEventListener('click', () => books.toggle(books.active()))
   let shown = -1
   function tick(ms) {
     lenis?.raf(ms)
@@ -450,6 +459,8 @@ async function start() {
     nav.update(smooth)
     frame(ms / 1000)
     interact.update(ms, smooth !== shown)
+    const say = books.isOpen(books.active()) ? 'Close the book' : 'Open the book'
+    if (readButton.textContent !== say) readButton.textContent = say
     shown = smooth
   }
   renderer.setAnimationLoop(tick)

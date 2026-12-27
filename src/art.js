@@ -508,3 +508,199 @@ export function notePage(kind) {
   }
   return c
 }
+
+// ---------- things from the desk photo ----------
+// the painting: a white and yellow classic on teal, under red, pink and blue swells
+export function carPainting() {
+  const [c, x] = canvas(744, 1000)
+  const fill = (col, pts) => {
+    x.fillStyle = col
+    x.beginPath()
+    pts()
+    x.fill()
+  }
+  x.fillStyle = '#ecc3b4'
+  x.fillRect(0, 0, 744, 1000)
+  fill('#b81f1c', () => {
+    x.moveTo(0, 0)
+    x.lineTo(744, 0)
+    x.lineTo(744, 120)
+    x.bezierCurveTo(560, 90, 500, 330, 200, 350)
+    x.bezierCurveTo(90, 356, 50, 330, 0, 340)
+  })
+  fill('#2c6fa6', () => {
+    x.moveTo(744, 330)
+    x.bezierCurveTo(560, 330, 560, 520, 400, 600)
+    x.lineTo(744, 800)
+  })
+  fill('#57b6c0', () => {
+    x.moveTo(0, 590)
+    x.bezierCurveTo(200, 560, 380, 640, 744, 600)
+    x.lineTo(744, 860)
+    x.lineTo(0, 860)
+  })
+  x.fillStyle = '#e9c21c'
+  x.fillRect(0, 838, 744, 162)
+  x.fillStyle = '#23211f'
+  x.fillRect(0, 830, 744, 9)
+  // the car
+  const body = () => {
+    x.moveTo(96, 772)
+    x.bezierCurveTo(84, 690, 130, 640, 196, 622)
+    x.bezierCurveTo(250, 540, 340, 528, 408, 540)
+    x.bezierCurveTo(460, 556, 494, 600, 520, 640)
+    x.bezierCurveTo(600, 646, 660, 670, 668, 740)
+    x.lineTo(660, 782)
+    x.lineTo(110, 790)
+    x.closePath()
+  }
+  fill('#f2ece2', body)
+  x.save()
+  x.beginPath()
+  body()
+  x.clip()
+  fill('#ecc51d', () => {
+    x.moveTo(352, 800)
+    x.lineTo(380, 640)
+    x.lineTo(700, 620)
+    x.lineTo(700, 800)
+  })
+  x.restore()
+  x.strokeStyle = '#1b1a1a'
+  x.lineWidth = 6
+  x.beginPath()
+  body()
+  x.stroke()
+  fill('#2b3036', () => {
+    x.moveTo(232, 632)
+    x.quadraticCurveTo(268, 566, 330, 560)
+    x.lineTo(338, 634)
+    x.closePath()
+    x.moveTo(352, 634)
+    x.lineTo(346, 559)
+    x.quadraticCurveTo(430, 556, 470, 632)
+    x.closePath()
+  })
+  x.beginPath()
+  x.moveTo(352, 640)
+  x.lineTo(346, 780)
+  x.moveTo(492, 640)
+  x.quadraticCurveTo(510, 720, 480, 780)
+  x.stroke()
+  ;[[214, 790], [560, 780]].forEach(([a, b]) => [[62, '#1b1a1a'], [40, '#efe9dc'], [24, '#2b2b2c']].forEach(([r, col]) => fill(col, () => x.arc(a, b, r, 0, 7))))
+  fill('#d8452a', () => x.rect(100, 720, 40, 18))
+  // brush marks
+  const r = rng(29)
+  for (let i = 0; i < 500; i++) {
+    x.strokeStyle = r() > 0.5 ? 'rgba(255,255,255,.07)' : 'rgba(40,10,0,.06)'
+    x.lineWidth = 2 + r() * 6
+    const a = r() * 744
+    const b = r() * 1000
+    x.beginPath()
+    x.moveTo(a, b)
+    x.lineTo(a + 30 + r() * 50, b + (r() - 0.5) * 14)
+    x.stroke()
+  }
+  return c
+}
+
+export function cardboard(seed) {
+  const [c, x] = canvas(512, 512)
+  const r = rng(seed)
+  const piece = (cx, cy, w, h, col) => {
+    x.save()
+    x.translate(cx, cy)
+    x.rotate((r() - 0.5) * 0.3)
+    x.beginPath()
+    for (let i = 0; i < 60; i++) {
+      const a = (i / 60) * Math.PI * 2
+      const q = 1 / Math.max(Math.abs(Math.cos(a)) / w, Math.abs(Math.sin(a)) / h)
+      x.lineTo(Math.cos(a) * q + (r() - 0.5) * 22, Math.sin(a) * q + (r() - 0.5) * 22)
+    }
+    x.closePath()
+    x.fillStyle = col
+    x.fill()
+    x.clip()
+    for (let y = -h - 20; y < h + 20; y += 11) {
+      x.fillStyle = 'rgba(82,52,26,.42)'
+      x.fillRect(-w - 30, y, w * 2 + 60, 4)
+      x.fillStyle = 'rgba(255,236,200,.28)'
+      x.fillRect(-w - 30, y + 5, w * 2 + 60, 3)
+    }
+    x.restore()
+  }
+  piece(180, 250, 130, 160, '#b8946a')
+  piece(350, 230, 120, 170, '#c6a67c')
+  const bow = (a, b, s, col) => {
+    x.save()
+    x.translate(a, b)
+    x.scale(s, s)
+    x.strokeStyle = x.fillStyle = col
+    x.lineWidth = 9
+    x.lineCap = 'round'
+    ;[-1, 1].forEach(d => {
+      x.beginPath()
+      x.moveTo(0, 0)
+      x.bezierCurveTo(d * 30, -52, d * 96, -34, d * 62, 2)
+      x.bezierCurveTo(d * 44, 20, d * 18, 10, 0, 0)
+      x.stroke()
+      x.beginPath()
+      x.moveTo(0, 0)
+      x.quadraticCurveTo(d * 10, 50, d * 34, 92)
+      x.stroke()
+    })
+    x.fillRect(-10, -10, 20, 20)
+    x.restore()
+  }
+  if (seed === 3) {
+    bow(200, 215, 1, '#1b1716')
+    bow(370, 200, 0.85, '#a8794a')
+    bow(110, 330, 0.75, '#c49a63')
+  } else bow(310, 190, 1.05, '#1b1716')
+  return c
+}
+
+export function label(text, bg, fg, ratio) {
+  const [c, x] = canvas(Math.round(128 * ratio), 128)
+  x.fillStyle = bg
+  x.fillRect(0, 0, c.width, 128)
+  x.fillStyle = fg
+  x.font = '900 78px "Inter Variable"'
+  x.textBaseline = 'middle'
+  x.textAlign = 'center'
+  x.fillText(text, c.width / 2, 68)
+  return c
+}
+
+export function poeticsTop() {
+  const [c, x] = canvas(720, 500)
+  x.fillStyle = '#1f7f83'
+  x.fillRect(0, 0, 720, 500)
+  x.strokeStyle = '#155f63'
+  x.lineWidth = 5
+  for (let i = 0; i < 24; i++) {
+    x.beginPath()
+    for (let a = 30; a <= 690; a += 20) x.lineTo(a, 30 + i * 20 + Math.sin(a / 40 + i) * 3)
+    x.stroke()
+  }
+  x.fillStyle = '#eaf4ee'
+  x.textAlign = 'center'
+  x.font = '900 92px "Inter Variable"'
+  x.fillText('POETICS', 360, 262)
+  x.font = '600 36px "Inter Variable"'
+  x.fillText('Aristotle', 360, 314)
+  return c
+}
+
+export function rug() {
+  const [c, x] = canvas(512, 512)
+  const r = rng(91)
+  x.fillStyle = '#5b3a2c'
+  x.fillRect(0, 0, 512, 512)
+  for (let i = 0; i < 14000; i++) {
+    x.fillStyle = ['#3f261c', '#7d5543', '#8f6a58', '#4a2d21'][Math.floor(r() * 4)]
+    x.globalAlpha = 0.7
+    x.fillRect(r() * 512, r() * 512, 2 + r() * 3, 2 + r() * 3)
+  }
+  return c
+}

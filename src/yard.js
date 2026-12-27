@@ -130,9 +130,9 @@ function plate() {
   x.fillStyle = CREAM
   x.fillRect(0, 0, 1024, 128)
   x.fillStyle = '#2a2018'
-  x.font = '800 84px "Archivo Variable"'
+  x.font = '900 88px "Inter Variable"'
   x.textAlign = 'center'
-  x.letterSpacing = '10px'
+  x.letterSpacing = '-2px'
   x.fillText('HOSTEL 6', 512, 94)
   return c
 }

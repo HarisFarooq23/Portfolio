@@ -104,12 +104,12 @@ const tigers = () => shirt({
     x.strokeText('Tigers', 0, 0)
     x.fillStyle = '#b5303c'
     x.fillText('Tigers', 0, 0)
-    x.font = '800 42px "Archivo Variable"'
+    x.font = '800 42px "Inter Variable"'
     x.fillStyle = '#1b2340'
     x.fillText('DETROIT', 40, -128)
     x.restore()
     x.fillStyle = '#1b2340'
-    x.font = '800 96px "Archivo Variable"'
+    x.font = '800 96px "Inter Variable"'
     x.fillText('D', 420, 540)
   }
 })
@@ -260,10 +260,10 @@ function spine(title, line, bg, fg, w = 1024, h = 230) {
   x.fillRect(w - 42, 0, 8, h)
   x.textBaseline = 'middle'
   let size = 100
-  do x.font = `800 ${size}px "Archivo Variable"`
+  do x.font = `800 ${size}px "Inter Variable"`
   while (x.measureText(title).width > w - 140 && size-- > 40)
   x.fillText(title, 72, h * 0.36)
-  x.font = '600 54px "Archivo Variable"'
+  x.font = '600 54px "Inter Variable"'
   x.fillText(line, 74, h * 0.76)
   return c
 }
@@ -329,12 +329,14 @@ export function buildBedroom(scene) {
   block(0.16, 0.8, 7, skirt, FAR - 0.08, FLOOR + 0.4, 10)
   block(FAR - NEAR, 0.8, 0.16, skirt, (FAR + NEAR) / 2, FLOOR + 0.4, RIGHT - 0.08)
 
-  // ---------- desk drawers, facing the chair ----------
-  ;[-1.35, -2.4].forEach(y => {
-    block(3, 0.92, 0.12, wood, 3.85, y, 2.92, 0.04)
-    bar(V(3.5, y, 3.12), V(4.2, y, 3.12), 0.05, metal)
-  })
-  block(3, 2.1, 0.12, oak, 3.85, -4.0, 2.92, 0.04)
+  // ---------- desk front: one drawer with a curved handle, a door below it ----------
+  const front = paint('#ffffff', { map: map(art.wood({ base: '#3a1d11', dark: '#1a0b05', light: '#5a3019', seed: 57 })) })
+  block(3, 1.75, 0.12, front, 3.85, -1.75, 2.92, 0.04)
+  block(3, 2.35, 0.12, front, 3.85, -3.95, 2.92, 0.04)
+  const pale0 = paint('#d8c3a4')
+  tube([V(3.35, -1.9, 2.97), V(3.4, -2.0, 3.2), V(3.85, -2.12, 3.26), V(4.3, -2.0, 3.2), V(4.35, -1.9, 2.97)], 0.055, pale0)
+  tube([V(2.6, -3.2, 2.97), V(2.6, -3.3, 3.2), V(2.6, -3.75, 3.24), V(2.6, -4.2, 3.2), V(2.6, -4.3, 2.97)], 0.055, pale0)
+  add(new THREE.CylinderGeometry(0.11, 0.11, 0.06, 18), metal, 3.85, -1.25, 3).rotation.x = Math.PI / 2
 
   // ---------- bed ----------
   const BX = 7.2
@@ -371,24 +373,15 @@ export function buildBedroom(scene) {
     return [a * 2.1 * (1 - 0.07 * b * b), s * h * (0.62 + Math.sin(a * 7 + b * 4) * 0.04), -b * 1.45 * s * (1 - 0.09 * a * a)]
   })
   ;[1, -1].forEach(s => add(puffed(s), cloth, 0, 0, 0, pillow))
-  // the duvet, thrown back and half on the floor
+  // the duvet, bunched up at the headboard and all of it on the bed
   const mint = paint('#8fd0bd', { side: THREE.DoubleSide })
-  const duvet = add(surface(90, 90, (u, v) => {
-    const s = v * 13.5 // from the wall, across the bed and down
-    const mess = Math.sin(u * 9 + s * 0.9) * 0.2 + Math.sin(u * 17 - s * 1.7) * 0.13 + Math.sin(u * 5 + s * 2.4) * 0.17 + Math.abs(Math.sin(u * 12 + Math.sin(s * 0.8) * 2)) * 0.26
-    const rim = Math.min(1, Math.min(u, 1 - u) * 9) * Math.min(1, Math.min(v, 1 - v) * 9)
-    const puff = 0.2 + 1.15 * Math.sqrt(rim) + mess * rim
-    const wander = Math.sin(s * 0.7) * 0.7
-    const x = lerp(14.6 + wander, 21.3, u) - Math.max(0, s - 7) * 0.12
-    if (s < 5.6) return [x, TOP + 0.1 + puff * (0.75 + 0.35 * Math.sin(s * 0.75)), -2.1 + s]
-    const d = s - 5.6
-    const bend = Math.min(1, d / 1.6)
-    const ang = bend * Math.PI * 0.47
-    const drop = d < 1.6 ? 1.02 * (1 - Math.cos(ang)) : 1 + (d - 1.6)
-    const out = d < 1.6 ? 1.02 * Math.sin(ang) : 1.02 + (d - 1.6) * 0.2
-    const y = TOP + 0.25 - drop
-    const over = Math.max(0, FLOOR + 0.35 - y)
-    return [x + mess * 0.4, Math.max(FLOOR + 0.1 + puff * 0.6, y + puff * Math.cos(ang)), 3.5 + out + puff * Math.sin(ang) * 0.75 + over * 0.9]
+  const duvet = add(surface(90, 80, (u, v) => {
+    const a = u * 2 - 1
+    const e = v * 2 - 1
+    const rim = Math.pow(Math.max(0, (1 - a ** 6) * (1 - e ** 6)), 0.45)
+    const mess = Math.sin(u * 9 + v * 8) * 0.17 + Math.sin(u * 17 - v * 15) * 0.1 + Math.sin(u * 5 + v * 21) * 0.13 + Math.abs(Math.sin(u * 11 + Math.sin(v * 7) * 2)) * 0.26
+    const edge = Math.sin(v * 7) * 0.45 * (1 - u) + Math.sin(u * 8) * 0.12
+    return [lerp(15 + edge, 21.2, u), TOP + 0.03 + rim * (0.62 + mess), lerp(-2.6, 2.75 + Math.sin(u * 6) * 0.14, v)]
   }), mint)
 
   // ---------- shirts ----------
@@ -570,14 +563,6 @@ export function buildBedroom(scene) {
   block(2.1, 0.26, 0.55, paint('#c93a30'), 0, 0, 0, 0.06, strip)
   for (let i = 0; i < 4; i++) add(new THREE.CylinderGeometry(0.14, 0.14, 0.03, 14), black, -0.75 + i * 0.45, 0.14, 0, strip)
   tube([V(1, 0, 0), V(2, -0.05, -0.6), V(2.6, -0.05, 0.3), V(4.4, -0.05, 0.1), V(7, -0.05, -1.8)], 0.05, black, strip)
-  const hanger = tube([V(0, 0, 0), V(1.6, 0, 0.5), V(3, 0, 0), V(1.5, 0, -0.75), V(0, 0, 0)], 0.05, paint('#4d86a8'), group(8.6, FLOOR + 0.08, 12.4))
-  hanger.receiveShadow = false
-  // the sports drink that lives by the bed
-  const drink = group(6.35, FLOOR, 4.4)
-  add(new THREE.CylinderGeometry(0.36, 0.36, 1.35, 20), paint('#d9e6ea'), 0, 0.68, 0, drink)
-  add(new THREE.CylinderGeometry(0.2, 0.36, 0.45, 20), paint('#d9e6ea'), 0, 1.57, 0, drink)
-  add(new THREE.CylinderGeometry(0.2, 0.2, 0.25, 16), paint('#e2622a'), 0, 1.9, 0, drink)
-  add(new THREE.CylinderGeometry(0.367, 0.367, 0.5, 20), paint('#1f2226'), 0, 0.8, 0, drink)
 
   // ---------- light from the second tube ----------
   const glow = [[11.5, 5.2, 13.6, 62], [17.5, 7.4, 9, 40]].map(([x, y, z, i]) => {
@@ -605,7 +590,7 @@ export function buildBedroom(scene) {
   let speed = 1
   let turn = 0
   return {
-    fan, chair: seat, curtain, jersey, jersey2, pillow, books, mirror, ball, drink, dresser, lamp, shut,
+    fan, chair: seat, curtain, jersey, jersey2, pillow, duvet, books, mirror, ball, dresser, lamp, shut,
     // the fan never stops; a click gives it a push
     push: () => (speed = 6),
     live(dt) {

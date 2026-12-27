@@ -1,5 +1,5 @@
-// Nav: plain words, no bar. The word for the section you are in stretches wide and
-// bold, and as you scroll on the stretch passes to the next word.
+// Nav: plain words, no bar. The word for the section you are in turns heavy,
+// and as you scroll on the weight passes to the next word.
 const c01 = v => Math.min(1, Math.max(0, v))
 
 export function buildNav(calm) {
@@ -47,8 +47,8 @@ export function buildNav(calm) {
         const s = Math.round((n === i ? 1 - pass : n === i + 1 ? pass : 0) * 100) / 100
         if (drawn[n] === s) return
         drawn[n] = s
-        a.style.fontStretch = `${72 + 53 * s}%`
-        a.style.fontWeight = Math.round(520 + 280 * s)
+        a.style.fontWeight = Math.round(480 + 420 * s)
+        a.style.letterSpacing = `${-0.015 - 0.035 * s}em`
       })
       if (i !== current) {
         current = i
@@ -56,6 +56,7 @@ export function buildNav(calm) {
       }
     },
     go: hash => go(document.querySelector(hash)),
+    to: y => travel(y),
     setTravel: fn => (travel = fn)
   }
 }

@@ -2,7 +2,7 @@
 // and an action. Everything here is also reachable through the nav and the text links.
 import * as THREE from 'three'
 
-export function buildInteract({ camera, room, yard, hall, current, go, flicker, onPoke }) {
+export function buildInteract({ camera, room, yard, hall, current, go, goBook, flicker, onPoke }) {
   const tip = document.createElement('div')
   tip.className = 'tip'
   tip.ariaHidden = 'true'
@@ -55,30 +55,29 @@ export function buildInteract({ camera, room, yard, hall, current, go, flicker, 
   add('in', bedroom.lamp, () => 'It never goes off', flicker)
   add('in', bedroom.chair, () => 'Spin', () => spin(bedroom.chair))
   add('in', bedroom.books, () => 'Where I studied', () => (here('shelf') ? poke(bedroom.books) : go('#studies')))
-  ;['jersey', 'jersey2', 'curtain', 'pillow', 'ball', 'drink'].forEach(n => add('in', bedroom[n], () => 'Poke', () => poke(bedroom[n])))
+  ;['jersey', 'jersey2', 'curtain', 'pillow', 'duvet', 'ball'].forEach(n => add('in', bedroom[n], () => 'Poke', () => poke(bedroom[n])))
 
   // ---------- desk ----------
   const laptop = () => {
     const { s, p } = current()
     if (!s.screen) return { label: 'See my projects', act: () => go('#projects') }
-    if (s.screen === 'yourMove') return { label: 'Play Mir Sultan', act: () => open('https://playmirsultan.vercel.app') }
-    if (s.screen === 'files') {
-      const all = s.copy.querySelectorAll('.list a')
-      const a = all[Math.min(all.length - 1, Math.floor(p * all.length))]
-      return { label: `Open ${a.textContent}`, act: () => open(a.href) }
-    }
+    if (s.name === 'night') return { label: 'Play Mir Sultan', act: () => open('https://playmirsultan.vercel.app') }
     const a = s.copy.querySelector('.links a')
-    return { label: `Open ${s.copy.querySelector('h2').getAttribute('aria-label')}`, act: () => open(a.href) }
+    return { label: `Open ${s.copy.querySelector('h2').getAttribute('aria-label').replace(/\.$/, '')}`, act: () => open(a.href) }
   }
   add('in', room.lap, () => laptop().label, () => laptop().act())
-  add('in', room.lap2, () => (current().s.side === 'hammerhead' ? 'Open the team website' : 'Where I have worked'), () => (current().s.side === 'hammerhead' ? open('https://hammerheadpak.com') : go('#work')))
+  add('in', room.lap2, () => 'Poke', () => poke(room.lap2))
   add('in', room.wrap, () => 'It never goes off', flicker)
   room.prints.forEach(({ mesh }) => add('in', mesh, () => (here('wall') ? 'Poke' : 'See the wall'), () => (here('wall') ? poke(mesh) : go('#chess'))))
   add('in', room.knightSpot, () => (here('wall') ? 'Poke' : 'See the wall'), () => (here('wall') ? poke(room.knightSpot) : go('#chess')))
   add('in', room.sign, () => 'GIKI Chess Club', () => (here('sign') ? poke(room.animated.kingObject) : go('#club')))
   add('in', room.animated.kingObject, () => (here('sign') ? 'Poke the king' : 'GIKI Chess Club'), () => (here('sign') || here('night') ? poke(room.animated.kingObject) : go('#club')))
   add('in', room.pad, () => 'What I work with', () => go('#skills'))
-  add('in', room.sheet, () => 'Open resume', () => open('/Haris_Farooq_Resume.pdf'))
+  add('in', room.letter.mesh, () => (here('paper') ? 'Open the PDF' : 'My resume'), () => (here('paper') ? open('/Haris_Farooq_Resume.pdf') : go('#resume')))
+  const { books } = room
+  books.list.forEach(({ b, wrapper }, i) => add('in', wrapper,
+    () => (!here('books') ? 'Books I love' : books.active() !== i ? b.title : books.isOpen(i) ? 'Close it' : 'Open it'),
+    () => (!here('books') ? go('#books') : books.active() !== i ? goBook(i) : books.toggle(i))))
   add('in', room.bottle, () => 'Poke', () => poke(room.bottle))
   add('in', room.buds, () => 'Poke', () => poke(room.buds))
   const time = new Intl.DateTimeFormat('en-GB', { hour: '2-digit', minute: '2-digit', timeZone: 'Asia/Karachi' })

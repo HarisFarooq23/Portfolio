@@ -61,7 +61,7 @@ function plaster() {
   return c
 }
 
-// orange veneer with his title in red marker, as on the real door
+// orange veneer with his name in red marker
 function doorFace() {
   const [c, x] = art.canvas(640, 1466)
   x.save()
@@ -73,15 +73,15 @@ function doorFace() {
   x.strokeStyle = x.fillStyle = '#a3261a'
   x.translate(96, 420)
   x.rotate(-0.09)
-  const put = (big, rest, at) => {
-    x.font = '96px "Gochi Hand"'
-    x.fillText(big, at, 0)
+  const put = (big, rest, at, y) => {
+    x.font = '118px "Gochi Hand"'
+    x.fillText(big, at, y)
     const w = x.measureText(big).width
-    x.font = '70px "Gochi Hand"'
-    x.fillText(rest, at + w + 2, 0)
+    x.font = '88px "Gochi Hand"'
+    x.fillText(rest, at + w + 2, y)
   }
-  put('C', 'HESS', 0)
-  put('M', 'ASTER', 232)
+  put('H', 'ARIS', 0, 0)
+  put('F', 'AROOQ', 60, 118)
   x.restore()
   x.fillStyle = '#e9e4da'
   x.fillRect(170, 150, 34, 50)
