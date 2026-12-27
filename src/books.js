@@ -145,7 +145,7 @@ function cover(b) {
   g.addColorStop(1, 'rgba(0,0,0,.2)')
   x.fillStyle = g
   x.fillRect(0, 0, 480, b.h * 2)
-  return c
+  return art.weathered(c, 0.5)
 }
 function spine(b) {
   const [c, x] = art.canvas(b.h * 3, b.spineW * 3)
@@ -194,15 +194,15 @@ function firstPage(b) {
 export function buildBooks(scene, x0, floor, front) {
   const { add, flat, group } = kit(scene)
   const track = group(x0, floor, front)
-  const leaf = paint('#efe7d3')
-  const map = c => paint('#ffffff', { map: art.texture(c), emissive: '#ffffff', emissiveMap: null, emissiveIntensity: 0 })
+  const leaf = paint('#e6dcc4', { kind: 'paper', roughness: 0.95 })
+  const map = c => paint('#ffffff', { map: art.texture(c), kind: 'paper', roughness: 0.6 })
   const W = OPEN_W * PX
   const list = BOOKS.map(b => {
     const s = b.spineW * PX
     const h = b.h * PX
     const wrapper = group(0, 0, 0, track)
     const book = group(0, 0, 0, wrapper)
-    const cloth = paint(b.color)
+    const cloth = paint(b.color, { kind: 'weave', thin: 0, bump: 0.5, rim: 0.2, vary: 0.15, roughness: 0.6 })
     const plane = (w, mat, x, z, ry, parent = book) => {
       const m = add(new THREE.PlaneGeometry(w, h), mat, x, h / 2, z, parent)
       m.rotation.y = ry
@@ -219,7 +219,7 @@ export function buildBooks(scene, x0, floor, front) {
     const hinge = group(0, 0, s / 2, book)
     add(new THREE.BoxGeometry(W, h, 0.018), cloth, W / 2, h / 2, 0, hinge)
     flat(plane(W, map(cover(b)), W / 2, 0.0105, 0, hinge))
-    flat(plane(W - 0.02, paint('#e6dcc4'), W / 2, -0.0105, Math.PI, hinge))
+    flat(plane(W - 0.02, paint('#e6dcc4', { kind: 'paper' }), W / 2, -0.0105, Math.PI, hinge))
     return { b, wrapper, book, hinge, spineMat, open: 0 }
   })
 

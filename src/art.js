@@ -18,7 +18,7 @@ export function canvas(w, h) {
 export function texture(c, repeat) {
   const t = new THREE.CanvasTexture(c)
   t.colorSpace = THREE.SRGBColorSpace
-  t.anisotropy = 8
+  t.anisotropy = 16
   if (repeat) {
     t.wrapS = t.wrapT = THREE.RepeatWrapping
     t.repeat.set(...repeat)
@@ -36,6 +36,7 @@ export function live(mat) {
       vec4 texel = texture2D( map, vMapUv );
       texel.rgb = mix( pow( ( texel.rgb + 0.055 ) / 1.055, vec3( 2.4 ) ), texel.rgb / 12.92, vec3( lessThanEqual( texel.rgb, vec3( 0.04045 ) ) ) );
       diffuseColor *= texel;`)
+      .replace('#include <opaque_fragment>', '#include <opaque_fragment>\ngl_FragColor.a = 0.;')
   }
   mat.customProgramCacheKey = () => 'live-canvas'
   return mat
@@ -58,21 +59,6 @@ export function wood({ base = '#8a5227', dark = '#4b2710', light = '#b97a3f', se
     x.stroke()
   }
   x.globalAlpha = 1
-  return c
-}
-
-export function plaster(size = 512) {
-  const [c, x] = canvas(size, size)
-  const r = rng(31)
-  x.fillStyle = '#808080'
-  x.fillRect(0, 0, size, size)
-  for (let i = 0; i < 2600; i++) {
-    const v = r() > 0.5 ? 255 : 0
-    x.fillStyle = `rgba(${v},${v},${v},${0.02 + r() * 0.05})`
-    x.beginPath()
-    x.ellipse(r() * size, r() * size, 3 + r() * 26, 1 + r() * 4, (r() - 0.5) * 0.5, 0, 7)
-    x.fill()
-  }
   return c
 }
 
@@ -692,15 +678,55 @@ export function poeticsTop() {
   return c
 }
 
-export function rug() {
-  const [c, x] = canvas(512, 512)
-  const r = rng(91)
-  x.fillStyle = '#5b3a2c'
-  x.fillRect(0, 0, 512, 512)
-  for (let i = 0; i < 14000; i++) {
-    x.fillStyle = ['#3f261c', '#7d5543', '#8f6a58', '#4a2d21'][Math.floor(r() * 4)]
-    x.globalAlpha = 0.7
-    x.fillRect(r() * 512, r() * 512, 2 + r() * 3, 2 + r() * 3)
+// what years on a wall do to a print: ink that never lay flat, stains, creases, worn edges
+let worn
+export function age(x, w, h, k = 1) {
+  if (!worn) {
+    // kept in ordinary memory: reading pixels back must not wait for the graphics card
+    const c = Object.assign(document.createElement('canvas'), { width: 1024, height: 1024 })
+    const g = c.getContext('2d', { willReadFrequently: true })
+    const r = rng(404)
+    g.fillStyle = '#fff'
+    g.fillRect(0, 0, 1024, 1024)
+    for (let i = 0; i < 90; i++) {
+      const [a, b, q] = [r() * 1024, r() * 1024, 40 + r() * 220]
+      const d = g.createRadialGradient(a, b, 0, a, b, q)
+      d.addColorStop(0, `rgba(${r() > 0.5 ? '120,84,40' : '60,52,60'},${0.03 + r() * 0.07})`)
+      d.addColorStop(1, 'rgba(90,70,50,0)')
+      g.fillStyle = d
+      g.fillRect(a - q, b - q, q * 2, q * 2)
+    }
+    const px = g.getImageData(0, 0, 1024, 1024)
+    for (let i = 0; i < px.data.length; i += 4) {
+      const n = (r() + r() - 1) * 34
+      for (let j = 0; j < 3; j++) px.data[i + j] += n - 12
+    }
+    g.putImageData(px, 0, 0)
+    for (let i = 0; i < 9; i++) {
+      const [a, b, t] = [r() * 1024, r() * 1024, r() * 6.3]
+      for (const [o, col] of [[0, 'rgba(60,40,20,.22)'], [2, 'rgba(255,255,255,.4)']]) {
+        g.strokeStyle = col
+        g.lineWidth = 1.6
+        g.beginPath()
+        g.moveTo(a + o, b + o)
+        g.quadraticCurveTo(a + Math.cos(t) * 160 + 20, b + Math.sin(t) * 160, a + Math.cos(t) * 330 + o, b + Math.sin(t) * 330 + o)
+        g.stroke()
+      }
+    }
+    const e = g.createRadialGradient(512, 512, 420, 512, 512, 740)
+    e.addColorStop(0, 'rgba(70,45,20,0)')
+    e.addColorStop(1, 'rgba(70,45,20,.5)')
+    g.fillStyle = e
+    g.fillRect(0, 0, 1024, 1024)
+    worn = c
   }
+  x.save()
+  x.globalCompositeOperation = 'multiply'
+  x.globalAlpha = k
+  x.drawImage(worn, 0, 0, w, h)
+  x.restore()
+}
+export const weathered = (c, k = 1) => {
+  age(c.getContext('2d'), c.width, c.height, k)
   return c
 }

@@ -68,7 +68,7 @@ void main() {
   vec3 N = normalize(front ? vNormal : -vNormal);
   float light = max(dot(N, normalize(vec3(0.4, 0.8, 2.5))), 0.0) * 0.08 + 0.94;
   float crease = mix(0.88, 1.0, smoothstep(0.0, 0.12, vCreaseDist) + (1.0 - max(uFold1, uFold2)) * 0.6 * (1.0 - smoothstep(0.0, 0.12, vCreaseDist)));
-  gl_FragColor = vec4(paper * light * crease, 1.0);
+  gl_FragColor = vec4(paper * light * crease, 0.0); // 0: already a finished colour, no tone curve
   #include <colorspace_fragment>
 }`
 

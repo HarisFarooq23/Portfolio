@@ -2,6 +2,7 @@
 import * as THREE from 'three'
 import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js'
 import { canvas } from './art.js'
+import { surf } from './surface.js'
 
 export const V = (x, y, z) => new THREE.Vector3(x, y, z)
 export const c01 = v => Math.min(1, Math.max(0, v))
@@ -10,10 +11,14 @@ export const ease = t => t * t * (3 - 2 * t)
 export const span = (v, a, b) => c01((v - a) / (b - a))
 export const lerp = (a, b, t) => a + (b - a) * t
 
-// diffuse paint only: these places fill the whole screen, so they have to be cheap to draw
-export const paint = (color, o = {}) => new THREE.MeshLambertMaterial({ color, ...o })
+export const paint = surf
+// edges are never perfectly sharp, and a small round catches the light
+export const boxGeo = (w, h, d, r, max = 0.035) => {
+  r ??= Math.min(max, Math.min(w, h, d) * 0.22)
+  return r ? new RoundedBoxGeometry(w, h, d, 2, r) : new THREE.BoxGeometry(w, h, d)
+}
 
-export function kit(root) {
+export function kit(root, soft = 0.035) {
   const add = (geo, mat, x = 0, y = 0, z = 0, parent = root) => {
     const m = new THREE.Mesh(geo, mat)
     m.position.set(x, y, z)
@@ -25,8 +30,8 @@ export function kit(root) {
     m.castShadow = false
     return m
   }
-  const block = (w, h, d, mat, x, y, z, r = 0, parent = root) =>
-    add(r ? new RoundedBoxGeometry(w, h, d, 2, r) : new THREE.BoxGeometry(w, h, d), mat, x, y, z, parent)
+  const block = (w, h, d, mat, x, y, z, r, parent = root) =>
+    add(boxGeo(w, h, d, r, soft), mat, x, y, z, parent)
   const group = (x = 0, y = 0, z = 0, parent = root) => {
     const o = new THREE.Group()
     o.position.set(x, y, z)
@@ -35,12 +40,12 @@ export function kit(root) {
   }
   // a bar between two points
   const bar = (a, b, r, mat, parent = root) => {
-    const m = add(new THREE.CylinderGeometry(r, r, a.distanceTo(b), 8), mat, 0, 0, 0, parent)
+    const m = add(new THREE.CylinderGeometry(r, r, a.distanceTo(b), 14), mat, 0, 0, 0, parent)
     m.position.lerpVectors(a, b, 0.5)
     m.quaternion.setFromUnitVectors(V(0, 1, 0), b.clone().sub(a).normalize())
     return m
   }
-  const tube = (pts, r, mat, parent = root, n = 40) => add(new THREE.TubeGeometry(new THREE.CatmullRomCurve3(pts), n, r, 6), mat, 0, 0, 0, parent)
+  const tube = (pts, r, mat, parent = root, n = 40) => add(new THREE.TubeGeometry(new THREE.CatmullRomCurve3(pts), n, r, 10), mat, 0, 0, 0, parent)
   const card = (w, h, mat, x, y, z, ry = 0, parent = root) => {
     const m = flat(add(new THREE.PlaneGeometry(w, h), mat, x, y, z, parent))
     m.rotation.y = ry

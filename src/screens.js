@@ -50,67 +50,6 @@ const page = (name, url, fade) => (x, w, h, p) => {
   bar(x, url)
 }
 
-// ---------- the shuttle system: its own stops, weights and wording (finalcode.cpp) ----------
-const STOPS = [['auditorium', 100, 170], ['Academic block', 260, 300], ['Sports Complex', 90, 650], ['Admin Block', 430, 420], ['Faculty Club', 720, 190], ['medical centre', 610, 560], ['faculty residential area', 560, 690], ['Boys Hostel 1', 230, 545], ['New Girls Hostel', 690, 370]]
-const ROADS = [[1, 2, 1], [2, 4, 2], [4, 8, 2], [8, 3, 1], [4, 9, 3], [9, 5, 2], [4, 6, 3], [6, 7, 3], [9, 6, 1]]
-const ROUTE = [1, 2, 4, 6, 7]
-function transit(x, w, h, p) {
-  x.fillStyle = '#10151a'
-  x.fillRect(0, 0, w, h)
-  const at = n => [STOPS[n - 1][1] * 0.86 - 20, STOPS[n - 1][2]]
-  const go = clamp((p - 0.12) / 0.55) * (ROUTE.length - 1)
-  const line = (a, b, f, col, lw) => {
-    const [p0, p1] = [at(a), at(b)]
-    x.strokeStyle = col
-    x.lineWidth = lw
-    x.lineCap = 'round'
-    x.beginPath()
-    x.moveTo(...p0)
-    x.lineTo(p0[0] + (p1[0] - p0[0]) * f, p0[1] + (p1[1] - p0[1]) * f)
-    x.stroke()
-  }
-  ROADS.forEach(([a, b]) => line(a, b, 1, '#33404b', 10))
-  ROUTE.slice(1).forEach((n, i) => go > i && line(ROUTE[i], n, clamp(go - i), '#ffbe35', 12))
-  x.textAlign = 'center'
-  ROADS.forEach(([a, b, d]) => {
-    const [p0, p1] = [at(a), at(b)]
-    x.fillStyle = '#10151a'
-    x.beginPath()
-    x.arc((p0[0] + p1[0]) / 2, (p0[1] + p1[1]) / 2, 19, 0, 7)
-    x.fill()
-    x.fillStyle = '#9fb0bd'
-    x.font = `700 24px ${UI}`
-    x.fillText(d, (p0[0] + p1[0]) / 2, (p0[1] + p1[1]) / 2 + 9)
-  })
-  STOPS.forEach(([name], i) => {
-    const [a, b] = at(i + 1)
-    const on = ROUTE.indexOf(i + 1) >= 0 && go >= ROUTE.indexOf(i + 1) && p > 0.1
-    x.fillStyle = on ? '#ffbe35' : '#dfe7ec'
-    x.beginPath()
-    x.arc(a, b, 15, 0, 7)
-    x.fill()
-    x.textAlign = 'left'
-    x.font = `600 23px ${UI}`
-    x.fillText(name, a + 26, b - 12)
-  })
-  const n = Math.min(ROUTE.length - 1, Math.floor(go))
-  const [a, b] = at(ROUTE[n])
-  const [c, d] = at(ROUTE[Math.min(ROUTE.length - 1, n + 1)])
-  x.fillStyle = '#ffffff'
-  x.beginPath()
-  x.roundRect(a + (c - a) * (go - n) - 24, b + (d - b) * (go - n) - 16, 48, 32, 8)
-  x.fill()
-  x.fillStyle = '#0a0d10'
-  x.fillRect(850, 46, 350, h)
-  x.font = '21px Consolas, "Courier New", monospace'
-  const say = ['=== REQUEST SHUTTLE ===', '', 'Pickup Stop ID: 1', 'Drop Stop ID: 7', '', ...ROUTE.slice(1).map((s, i) => (go > i ? `${ROUTE[i]} -> ${s}` : '')), '', ...(go >= ROUTE.length - 1 ? ['Route found!', 'Distance: 9 units', 'Estimated: 45 minutes'] : [])]
-  say.forEach((s, i) => {
-    x.fillStyle = i > 9 ? '#ffbe35' : '#c8d4dc'
-    x.fillText(s, 876, 110 + i * 38)
-  })
-  bar(x, 'finalcode.cpp', '#0a0d10')
-}
-
 function code(x, w, h, p, t) {
   const cols = ['#c792ea', '#82aaff', '#c3e88d', '#f78c6c', '#7f8aa3', '#ffcb6b']
   x.fillStyle = '#14161c'
@@ -172,7 +111,7 @@ function yourMove(x, w, h) {
 }
 
 export const MAIN = {
-  code, transit, yourMove,
+  code, yourMove,
   collabin: page('collabin', 'collabin.ai'),
   hammerhead: page('hammerhead', 'hammerheadpak.com'),
   chronicles: page('chronicles', 'gikichronicles.com', true),

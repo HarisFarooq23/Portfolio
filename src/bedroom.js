@@ -2,10 +2,13 @@
 // bed, jerseys, curtain, dresser and mirror, coats under the second yellow tube, fan.
 import * as THREE from 'three'
 import * as art from './art.js'
+import { surf, timber } from './surface.js'
+import { SPIN } from './render.js'
 import { V, kit, paint, surface, softDot, lerp, span, ease } from './kit.js'
 import { FLOOR, DOOR } from './hall.js'
 
 const CEIL = 13
+const TUBE = '#ffcf86'
 const LEFT = -3 // the desk's wall
 const RIGHT = 17
 const NEAR = -5.7 // the door's wall
@@ -189,20 +192,6 @@ function floral() {
   return c
 }
 
-function carpet() {
-  const [c, x] = art.canvas(512, 512)
-  const r = art.rng(13)
-  x.fillStyle = '#4c2f22'
-  x.fillRect(0, 0, 512, 512)
-  for (let i = 0; i < 16000; i++) {
-    x.fillStyle = ['#38211a', '#6a4633', '#2b1913', '#5a3a2a'][Math.floor(r() * 4)]
-    x.globalAlpha = 0.5
-    x.fillRect(r() * 512, r() * 512, 2, 3)
-  }
-  x.globalAlpha = 1
-  return c
-}
-
 // what the mirror sees: the tube, the coats and the yellow wall behind you
 function reflection() {
   const [c, x] = art.canvas(512, 768)
@@ -295,11 +284,11 @@ function greenPicture() {
 export function buildBedroom(scene) {
   const { add, flat, block, group, bar, tube, card } = kit(scene)
   const map = (c, rep) => art.texture(c, rep)
-  const wood = paint('#ffffff', { map: map(art.wood({ base: '#4a2617', dark: '#1e0d07', light: '#6d3b22', seed: 51 })) })
-  const oak = paint('#ffffff', { map: map(art.wood({ base: '#a4622c', dark: '#6b3812', light: '#c98a4c', seed: 52 })) })
-  const wall = paint('#ded3b4', { side: THREE.FrontSide })
-  const metal = paint('#a9abad')
-  const black = paint('#17171a')
+  const wood = timber('#4a2617', '#1e0d07', '#6d3b22')
+  const oak = timber('#a4622c', '#6b3812', '#c98a4c')
+  const wall = paint('#d5cab2', { kind: 'plaster', roughness: 0.9 })
+  const metal = paint('#c0c1c2', { kind: 'metal', roughness: 0.34, metalness: 0.9 })
+  const black = paint('#1a1a1d', { kind: 'pebble' })
   const H = CEIL - FLOOR
   const midY = (CEIL + FLOOR) / 2
   const shadeMap = map(softDot('0,0,0'))
@@ -320,9 +309,9 @@ export function buildBedroom(scene) {
   card(DW, CEIL - FLOOR - DH, wall, NEAR, (CEIL + FLOOR + DH) / 2, DZ, Math.PI / 2)
   ;[-1, 1].forEach(s => block(0.3, DH + 0.3, 0.5, wood, NEAR + 0.05, FLOOR + DH / 2, DZ + s * (DW / 2 + 0.2)))
   block(0.3, 0.5, DW + 0.9, wood, NEAR + 0.05, FLOOR + DH + 0.2, DZ)
-  const floor = flat(add(new THREE.PlaneGeometry(FAR - NEAR + 0.4, RIGHT - LEFT), paint('#ffffff', { map: map(carpet(), [7, 5]) }), (FAR + NEAR) / 2, FLOOR, (LEFT + RIGHT) / 2))
+  const floor = flat(add(new THREE.PlaneGeometry(FAR - NEAR + 0.4, RIGHT - LEFT), paint('#59382a', { kind: 'carpet', roughness: 1 }), (FAR + NEAR) / 2, FLOOR, (LEFT + RIGHT) / 2))
   floor.rotation.x = -Math.PI / 2
-  const ceil = flat(add(new THREE.PlaneGeometry(FAR - NEAR, RIGHT - LEFT), paint('#cfc6ab'), (FAR + NEAR) / 2, CEIL, (LEFT + RIGHT) / 2))
+  const ceil = flat(add(new THREE.PlaneGeometry(FAR - NEAR, RIGHT - LEFT), paint('#cfc6ab', { kind: 'plaster', roughness: 0.9 }), (FAR + NEAR) / 2, CEIL, (LEFT + RIGHT) / 2))
   ceil.rotation.x = Math.PI / 2
   block(FAR - NEAR, 2, 2.4, wall, (FAR + NEAR) / 2, CEIL - 1, 1.7)
   const skirt = paint('#b5aa8e')
@@ -330,7 +319,7 @@ export function buildBedroom(scene) {
   block(FAR - NEAR, 0.8, 0.16, skirt, (FAR + NEAR) / 2, FLOOR + 0.4, RIGHT - 0.08)
 
   // ---------- desk front: one drawer with a curved handle, a door below it ----------
-  const front = paint('#ffffff', { map: map(art.wood({ base: '#3a1d11', dark: '#1a0b05', light: '#5a3019', seed: 57 })) })
+  const front = timber('#3a1d11', '#1a0b05', '#5a3019')
   block(3, 1.75, 0.12, front, 3.85, -1.75, 2.92, 0.04)
   block(3, 2.35, 0.12, front, 3.85, -3.95, 2.92, 0.04)
   const pale0 = paint('#d8c3a4')
@@ -349,7 +338,7 @@ export function buildBedroom(scene) {
   block(0.4, 7.4, 6.6, wood, 0, -1.6, 0, 0.08, board)
   block(0.5, 0.35, 6.8, wood, 0, 2.15, 0, 0.08, board)
   block(0.1, 1.9, 5.5, paint('#38190e'), -0.2, 0.7, 0, 0.04, board)
-  const cloth = paint('#ffffff', { map: map(floral(), [1, 1]) })
+  const cloth = paint('#ffffff', { kind: 'weave', map: map(floral(), [1, 1]) })
   const sheetGeo = surface(60, 34, (u, v) => {
     const x = lerp(BX + 0.05, 21.5, u)
     const s = v * 8
@@ -374,8 +363,8 @@ export function buildBedroom(scene) {
   })
   ;[1, -1].forEach(s => add(puffed(s), cloth, 0, 0, 0, pillow))
   // the duvet, bunched up at the headboard and all of it on the bed
-  const mint = paint('#8fd0bd', { side: THREE.DoubleSide })
-  const duvet = add(surface(90, 80, (u, v) => {
+  const mint = paint('#86bccb', { kind: 'fleece', side: THREE.DoubleSide })
+  const duvet = add(surface(200, 180, (u, v) => {
     const a = u * 2 - 1
     const e = v * 2 - 1
     const rim = Math.pow(Math.max(0, (1 - a ** 6) * (1 - e ** 6)), 0.45)
@@ -386,7 +375,7 @@ export function buildBedroom(scene) {
 
   // ---------- shirts ----------
   const hangShirt = (c, w, x, y, z, ry) => {
-    const m = add(surface(12, 1, (u, v) => [(u - 0.5) * w, (v - 0.5) * w * 1.25, 0.12 + Math.sin(u * Math.PI) * 0.22]), paint('#ffffff', { map: map(c), alphaTest: 0.5, side: THREE.DoubleSide }), x, y, z)
+    const m = add(surface(12, 1, (u, v) => [(u - 0.5) * w, (v - 0.5) * w * 1.25, 0.12 + Math.sin(u * Math.PI) * 0.22]), paint('#ffffff', { kind: 'weave', map: map(c), alphaToCoverage: true, alphaTest: 0.5, side: THREE.DoubleSide }), x, y, z)
     m.rotation.y = ry
     return m
   }
@@ -400,11 +389,11 @@ export function buildBedroom(scene) {
   add(new THREE.SphereGeometry(0.17, 12, 8), metal, FAR - 0.7, 9.9, 10.45)
   block(0.7, 0.25, 0.18, metal, FAR - 0.35, 9.9, 9.8)
   const folds = 5.5
-  const curtain = add(surface(120, 24, (u, v) => {
+  const curtain = add(surface(260, 40, (u, v) => {
     const flare = 1 + (1 - v) * 0.12
     const a = u * Math.PI * 2 * folds
     return [-0.75 + Math.sin(a) * (0.3 + (1 - v) * 0.12) + Math.sin(a * 0.5 + v * 3) * 0.07, (v - 1) * 11.2, (u - 0.42) * 5.2 * flare + Math.cos(a * 2) * 0.03]
-  }), paint('#98a7b6', { side: THREE.DoubleSide }), FAR, 10.3, 5.4)
+  }), paint('#8b9aaa', { kind: 'weave', side: THREE.DoubleSide }), FAR, 10.3, 5.4)
   for (let i = 0; i < 8; i++) {
     const r = add(new THREE.TorusGeometry(0.24, 0.055, 8, 20), metal, FAR - 0.72, 9.9, 3.6 + i * 0.64)
     r.rotation.y = 0.5 * (i % 2 ? 1 : -1)
@@ -420,12 +409,14 @@ export function buildBedroom(scene) {
   block(3.1, DT - FLOOR - 0.35, 5.3, oak, 0, (DT + FLOOR) / 2, 0, 0.05, dresser)
   block(3.4, 0.24, 5.6, oak, 0, DT - 0.12, 0, 0.05, dresser)
   ;[-1.2, -2.9, -4.3].forEach((y, i) => {
-    block(0.08, [1.5, 1.5, 1][i], 4.9, paint('#d9b48c', { map: oak.map }), -1.56, y + 0.35, 0, 0.03, dresser)
+    block(0.08, [1.5, 1.5, 1][i], 4.9, timber('#a87644', '#7a4a22', '#c9995f'), -1.56, y + 0.35, 0, 0.03, dresser)
     add(new THREE.SphereGeometry(0.13, 12, 8), metal, -1.68, y + 0.4, 0, dresser)
   })
   const mirror = group(21.3, DT, 12)
   mirror.rotation.z = -0.1
-  card(2.7, 4.3, new THREE.MeshBasicMaterial({ map: map(reflection()) }), -0.08, 2.35, 0, -Math.PI / 2, mirror)
+  const glassMat = surf('#000000', { planar: 0.4, rim: 0, bump: 0, roughness: 0.1, emissive: '#ffffff', emissiveMap: map(reflection()) })
+  glassMat.defines.MIRROR = 1
+  card(2.7, 4.3, glassMat, -0.08, 2.35, 0, -Math.PI / 2, mirror)
   const pale = paint('#e4dcc6')
   ;[-1.42, 1.42].forEach(z => block(0.22, 4.7, 0.2, pale, 0, 2.35, z, 0.04, mirror))
   ;[0.1, 4.6].forEach(y => block(0.22, 0.2, 3, pale, 0, y, 0, 0.04, mirror))
@@ -447,7 +438,7 @@ export function buildBedroom(scene) {
     const b = group(0, 0.27 + i * 0.53, 0, books)
     b.rotation.y = r
     block(1.7, 0.51, w, paint(bg), 0, 0, 0, 0.03, b)
-    block(1.6, 0.4, w - 0.06, paint('#efe6d0'), 0.08, 0, 0.05, 0, b)
+    block(1.6, 0.4, w - 0.06, paint('#e6dcc4', { kind: 'paper' }), 0.08, 0, 0.05, 0, b)
     card(w - 0.02, 0.49, paint('#ffffff', { map: map(spine(t, l, bg, fg)) }), -0.857, 0, 0, -Math.PI / 2, b)
   })
   card(1.25, 1.25, paint('#ffffff', { map: map(greenPicture()) }), FAR - 0.05, 6.8, 14.4, -Math.PI / 2)
@@ -472,24 +463,24 @@ export function buildBedroom(scene) {
   const coat = (x, w, h, d, color, seed) => {
     const r = art.rng(seed)
     const [a, b, c] = [r() * 6, r() * 6, 5 + r() * 4]
-    const m = add(surface(44, 26, (u, v) => {
+    const m = add(surface(110, 60, (u, v) => {
       const t = 1 - v // from the hook down
       const g = u * Math.PI
       const wide = w * (0.18 + 0.82 * Math.pow(Math.min(1, t * 3.4), 0.6)) * (1 + 0.08 * Math.sin(t * 5 + a))
       const fold = 1 + Math.sin(g * c + a) * 0.13 * t + Math.sin(g * 13 + b + t * 3) * 0.05
       return [-Math.cos(g) * wide * 0.5 + Math.sin(t * 3 + b) * 0.12, -t * h - Math.abs(Math.cos(g)) * 0.35 * Math.min(1, t * 3), -Math.sin(g) * d * fold * (0.35 + 0.65 * Math.min(1, t * 2.5))]
-    }), paint(color, { side: THREE.DoubleSide }), x, 6.1, RIGHT - 0.12, coats)
+    }), paint(color, { kind: 'weave', thin: 0.1, side: THREE.DoubleSide }), x, 6.1, RIGHT - 0.12, coats)
     return m
   }
   coat(10.6, 2.6, 7.6, 1.5, '#1d1e24', 5)
   coat(12.9, 2.3, 6.2, 1.3, '#5a4a3b', 8)
   coat(14.6, 2.2, 5.4, 1.2, '#20242c', 9)
-  const cap = add(new THREE.SphereGeometry(0.62, 18, 12, 0, 6.3, 0, 1.7), paint('#2b2f38'), 16.4, 5.4, RIGHT - 0.7, coats)
+  const cap = add(new THREE.SphereGeometry(0.62, 18, 12, 0, 6.3, 0, 1.7), paint('#2b2f38', { kind: 'weave', thin: 0 }), 16.4, 5.4, RIGHT - 0.7, coats)
   cap.rotation.x = -1.1
 
   // ---------- suitcase with a jumper on it ----------
   grounded(6, 5, 16.6, 15)
-  const caseMat = paint('#25262c')
+  const caseMat = paint('#25262c', { kind: 'pebble' })
   const bag = group(16.6, FLOOR, 15.2)
   bag.rotation.y = 0.1
   block(3.4, 5, 2, caseMat, 0, 2.8, 0, 0.35, bag)
@@ -500,7 +491,7 @@ export function buildBedroom(scene) {
     const b = v * 2 - 1
     const e = Math.max(Math.abs(a), Math.abs(b))
     return [a * 2.05, 5.55 + 0.45 * (1 - e ** 3) + Math.sin(a * 6 + b * 3) * 0.12 - Math.max(0, e - 0.75) * 5, -b * 1.4 + Math.sin(a * 5) * 0.1]
-  }), paint('#4b3a2e', { side: THREE.DoubleSide }), 0, 0, 0, bag)
+  }), paint('#4b3a2e', { kind: 'fleece', thin: 0.1, side: THREE.DoubleSide }), 0, 0, 0, bag)
 
   // ---------- ceiling fan ----------
   const fan = group(8.4, CEIL, 7.6)
@@ -526,7 +517,7 @@ export function buildBedroom(scene) {
   chair.rotation.y = -2.5
   grounded(5.4, 5.4, 12.6, 7.6, 0.6)
   const shell = paint('#e4e4e2')
-  const mesh = paint('#26282c')
+  const mesh = paint('#26282c', { kind: 'weave', thin: 0 })
   for (let i = 0; i < 5; i++) {
     const a = (i / 5) * Math.PI * 2
     bar(V(0, 0.75, 0), V(Math.cos(a) * 1.9, 0.42, Math.sin(a) * 1.9), 0.12, black, chair)
@@ -538,7 +529,7 @@ export function buildBedroom(scene) {
   const back = group(0, 3.2, -1.5, seat)
   back.rotation.x = -0.13
   const bend = (u, v) => [(u - 0.5) * 3 * (1 - 0.12 * (v - 0.4) ** 2), 0.8 + v * 3.8, Math.cos((u - 0.5) * 2.6) * -0.45 + Math.sin(v * 3) * 0.16]
-  add(surface(18, 14, bend), paint('#303338', { side: THREE.DoubleSide }), 0, 0, 0, back)
+  add(surface(18, 14, bend), paint('#303338', { kind: 'weave', thin: 0.1, side: THREE.DoubleSide }), 0, 0, 0, back)
   tube(Array.from({ length: 25 }, (_, i) => {
     const q = (i / 24) * 4
     const [u, v] = q < 1 ? [q, 0] : q < 2 ? [1, q - 1] : q < 3 ? [3 - q, 1] : [0, 4 - q]
@@ -566,16 +557,17 @@ export function buildBedroom(scene) {
 
   // ---------- light from the second tube ----------
   const glow = [[11.5, 5.2, 13.6, 62], [17.5, 7.4, 9, 40]].map(([x, y, z, i]) => {
-    const l = new THREE.PointLight('#ffcd4a', i, 0, 1.45)
+    const l = new THREE.PointLight(TUBE, i, 0, 1.6)
     l.position.set(x, y, z)
     scene.add(l)
     return l
   })
-  const key = new THREE.SpotLight('#ffd362', 420, 40, 1.15, 0.8, 1.35)
+  const key = new THREE.SpotLight(TUBE, 420, 44, 1.15, 0.9, 1.5)
   key.position.set(13, 8.8, 16.2)
   key.target.position.set(12.5, -5, 2)
   key.castShadow = true
-  key.shadow.mapSize.set(1024, 1024)
+  key.shadow.mapSize.set(2048, 2048)
+  key.shadow.radius = 9
   key.shadow.bias = -0.001
   key.shadow.normalBias = 0.05
   key.shadow.camera.near = 1.5
@@ -589,7 +581,15 @@ export function buildBedroom(scene) {
 
   let speed = 1
   let turn = 0
+  // a real mirror when you stand in front of it, the painted one from across the room
+  mirror.updateWorldMatrix(true, true)
+  const facing = V(-1, 0, 0).applyQuaternion(mirror.getWorldQuaternion(new THREE.Quaternion()))
+  const reflect = { plane: new THREE.Plane().setFromNormalAndCoplanarPoint(facing, mirror.localToWorld(V(-0.08, 2, 0))), scene, hide: mirror, mat: glassMat }
+  // turning things are drawn apart, see render.js
+  rotor.traverse(o => { o.layers.set(SPIN); o.castShadow = o.receiveShadow = false })
+  rotor.userData.reach = new THREE.Box3().setFromObject(rotor).getBoundingSphere(new THREE.Sphere()).radius
   return {
+    rotor, reflect, lamps: [{ light: key, move: (p, a, b) => { p.x += a * 7; p.y += b * 0.3 } }],
     fan, chair: seat, curtain, jersey, jersey2, pillow, duvet, books, mirror, ball, dresser, lamp, shut,
     // the fan never stops; a click gives it a push
     push: () => (speed = 6),

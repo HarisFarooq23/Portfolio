@@ -14,6 +14,8 @@ npm run dev
 - `src/books.js` the book carousel on the shelf
 - `src/letter.js` the folding resume
 - `src/screens.js`, `src/pages/` what the laptop shows
+- `src/surface.js` materials: procedural noise baked to normal and roughness maps, light through thin things, rim light
+- `src/render.js` how a frame is made: soft shadows, ambient occlusion, reflections, ACES, full-resolution refinement
 - `src/main.js` camera path and scroll timeline
 
 The earlier portfolio is on the `main` branch.

@@ -4,6 +4,7 @@
 import * as THREE from 'three'
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js'
 import * as art from './art.js'
+import { timber } from './surface.js'
 import { V, kit, paint, surface, softDot } from './kit.js'
 
 export const FLOOR = -5.2
@@ -16,26 +17,6 @@ const STEPS = 8
 const RISE = STOREY / 3
 const RAIL = 5.6
 export const WELL = V(-20.5 - SIDE / Math.sqrt(3), 0, DOOR.z)
-
-function terrazzo(base, seed) {
-  const [c, x] = art.canvas(512, 512)
-  const r = art.rng(seed)
-  x.fillStyle = base
-  x.fillRect(0, 0, 512, 512)
-  for (let i = 0; i < 60; i++) {
-    x.fillStyle = `rgba(${r() > 0.5 ? '255,250,235' : '96,88,74'},${0.01 + r() * 0.015})`
-    x.beginPath()
-    x.ellipse(r() * 512, r() * 512, 20 + r() * 90, 10 + r() * 40, r() * 3, 0, 7)
-    x.fill()
-  }
-  for (let i = 0; i < 2600; i++) {
-    x.fillStyle = ['#8c8474', '#f4efe2', '#6c675d', '#b7a789'][Math.floor(r() * 4)]
-    x.globalAlpha = 0.15 + r() * 0.3
-    x.fillRect(r() * 512, r() * 512, 1 + r() * 2.5, 1 + r() * 2.5)
-  }
-  x.globalAlpha = 1
-  return c
-}
 
 function plaster() {
   const [c, x] = art.canvas(1024, 512)
@@ -108,7 +89,6 @@ export function buildHall() {
   const { add, flat, block, group, bar, tube, card } = kit(scene)
 
   // ---------- light: bare white tubes ----------
-  scene.add(new THREE.HemisphereLight('#dfe6ff', '#85858f', 1.25))
   const down = new THREE.SpotLight('#fff6e4', 2100, 90, 0.75, 0.6, 1.5)
   down.position.set(WELL.x + 5, 27, WELL.z + 6)
   down.target.position.set(WELL.x - 1, -20, WELL.z - 1)
@@ -128,13 +108,13 @@ export function buildHall() {
   low.position.set(WELL.x, -15, WELL.z)
   scene.add(low)
 
-  const white = paint('#ffffff', { map: art.texture(plaster(), [1, 1]) })
-  const stone = paint('#ffffff', { map: art.texture(terrazzo('#ddd6c2', 5), [1, 1]) })
-  const grey = paint('#ffffff', { map: art.texture(terrazzo('#a7a5a3', 6), [6, 6]) })
-  const iron = paint('#f3f1ea')
-  const wood = paint('#ffffff', { map: art.texture(art.wood({ base: '#4a1f12', dark: '#210b06', light: '#743620', seed: 41 }), [1, 1]) })
-  const panel = paint('#ffffff', { map: art.texture(art.wood({ base: '#54271a', dark: '#32130b', light: '#6f3a26', seed: 43 }), [1, 1]), side: THREE.DoubleSide })
-  const strip = paint('#a9a79f')
+  const white = paint('#ffffff', { kind: 'plaster', roughness: 0.85, map: art.texture(plaster(), [1, 1]) })
+  const stone = paint('#cfc7b2', { kind: 'terrazzo', roughness: 0.4 })
+  const grey = paint('#8f8c88', { kind: 'terrazzo', roughness: 0.3 })
+  const iron = paint('#ebe9e2', { roughness: 0.4 })
+  const wood = timber('#4a1f12', '#210b06', '#743620')
+  const panel = timber('#54271a', '#32130b', '#6f3a26', { side: THREE.DoubleSide })
+  const strip = paint('#b0aea6', { kind: 'metal', roughness: 0.4, metalness: 0.8 })
 
   // ---------- one flight, then the same flight again and again round the triangle ----------
   const run = SIDE / STEPS
@@ -156,7 +136,7 @@ export function buildHall() {
   const stepsGeo = scaleUv(new THREE.ExtrudeGeometry(prof, { depth: WIDE, bevelEnabled: false }), 0.14)
   const nose = mergeGeometries(Array.from({ length: STEPS }, (_, i) => new THREE.BoxGeometry(0.16, 0.05, WIDE - 0.9).translate(i * run + 0.12, (i + 1) * rise + 0.015, WIDE / 2 + 0.2)))
   // white iron: a leaning rod, a curl at its foot and a paperclip loop near the rail
-  const curve = pts => new THREE.TubeGeometry(new THREE.CatmullRomCurve3(pts), Math.max(8, pts.length * 2), 0.065, 6)
+  const curve = pts => new THREE.TubeGeometry(new THREE.CatmullRomCurve3(pts), Math.max(8, pts.length * 2), 0.065, 8)
   const motif = mergeGeometries([
     curve([V(0, 0, 0), V(0, RAIL * 0.5, 0), V(0, RAIL, 0)]),
     curve([V(1.05, 0, 0), V(0.86, RAIL * 0.35, 0), V(1.02, RAIL * 0.7, 0), V(0.8, RAIL + 0.3, 0)]),
@@ -212,8 +192,7 @@ export function buildHall() {
     for (let i = 0; i < uv.count; i++) uv.setXY(i, (uv.getX(i) * len) / 36, (y0 + uv.getY(i) * (y1 - y0)) / 18)
     return flat(add(g, mat, 0, 0, 0))
   }
-  const both = white.clone()
-  both.side = THREE.DoubleSide
+  const both = paint('#ffffff', { kind: 'plaster', roughness: 0.85, map: white.map, side: THREE.DoubleSide })
   const LOW = FLOOR - 2.3 * STOREY
   const TOP = FLOOR + 1.75 * STOREY
   for (let k = 0; k < 3; k++) {
@@ -237,13 +216,14 @@ export function buildHall() {
   base.rotation.x = -Math.PI / 2
 
   // ---------- corridor ----------
+  const polished = paint('#8f8c88', { kind: 'terrazzo', roughness: 0.3, planar: 2.4 })
   const NEAR = -17 // stair side
   const FAR = DOOR.x // door side
   const mid = (NEAR + FAR) / 2
   const long = 70
-  const cor = flat(add(new THREE.PlaneGeometry(FAR - NEAR + 0.6, long), grey, mid, FLOOR + 0.01, DOOR.z))
+  const cor = flat(add(new THREE.PlaneGeometry(FAR - NEAR + 0.6, long), polished, mid, FLOOR + 0.01, DOOR.z))
   cor.rotation.x = -Math.PI / 2
-  const roof = flat(add(new THREE.PlaneGeometry(FAR - NEAR + 5, long), paint('#e6e8ef'), mid - 2, CEIL, DOOR.z))
+  const roof = flat(add(new THREE.PlaneGeometry(FAR - NEAR + 5, long), paint('#e6e8ef', { kind: 'plaster' }), mid - 2, CEIL, DOOR.z))
   roof.rotation.x = Math.PI / 2
   const mouth = (WIDE * Math.sqrt(3)) / 2
   ;[-1, 1].forEach(s => wallAt(V(NEAR, 0, DOOR.z + s * mouth), V(NEAR, 0, DOOR.z + s * 35), FLOOR, CEIL, both))
@@ -262,9 +242,9 @@ export function buildHall() {
     block(0.75, 0.6, DW + 0.8, wood, FAR + 0.02, FLOOR + DH + 0.2, z, 0.05, parent)
   }
   casing(DZ)
-  const veneer = paint('#ffffff', { map: art.texture(doorFace()) })
+  const veneer = paint('#ffffff', { roughness: 0.36, map: art.texture(doorFace()) })
   const edge = paint('#6b3417')
-  const metal = paint('#4b4744')
+  const metal = paint('#6b6662', { kind: 'metal', roughness: 0.38, metalness: 0.9 })
   // hinged on the right, and it opens into the room
   const door = group(FAR + 0.1, FLOOR, DZ + DW / 2 - 0.1)
   block(0.24, DH - 0.2, DW - 0.24, edge, 0, DH / 2, -DW / 2 + 0.1, 0, door)
@@ -280,7 +260,7 @@ export function buildHall() {
   }
   const number = label('105', DZ)
   // the neighbours, shut
-  const plain = paint('#a8683a', { map: art.texture(art.wood({ base: '#e0a878', dark: '#a5683a', light: '#ffd9b0', seed: 3 })) })
+  const plain = timber('#8a5228', '#5c3012', '#b07a48', { roughness: 0.42 })
   ;[['104', DZ - 17], ['106', DZ + 17]].forEach(([n, z]) => {
     casing(z)
     block(0.2, DH, DW - 0.2, plain, FAR - 0.02, FLOOR + DH / 2, z)
@@ -324,7 +304,9 @@ export function buildHall() {
   spill.rotation.x = -Math.PI / 2
   spill.receiveShadow = false
 
+  const reflect = { plane: new THREE.Plane(V(0, 1, 0), -FLOOR - 0.01), scene, hide: cor, mat: polished }
   return {
+    reflect, lamps: [{ light: down, move: (p, a, b) => { p.x += a * 5; p.z += b * 5 } }],
     scene, door, stairs, shoes, tub, number, switches: sw,
     open(p) {
       door.rotation.y = -p * 3.0

@@ -9,6 +9,8 @@ import { span, lerp } from './kit.js'
 import { PAPER as LETTER } from './letter.js'
 import { BOOKS as TITLES } from './books.js'
 import { MAIN, W, H, loadPages } from './screens.js'
+import { bakeSurfaces, finishBakes, layOut } from './surface.js'
+import { buildPipe, surroundings, noSurroundings, SPIN } from './render.js'
 import { splitCopy } from './text.js'
 import { buildNav } from './nav.js'
 import { buildInteract } from './interact.js'
@@ -20,7 +22,8 @@ const V = (x, y, z) => new THREE.Vector3(x, y, z)
 const c01 = v => Math.min(1, Math.max(0, v))
 const ease = t => t * t * (3 - 2 * t)
 
-const tour = window.tour
+const loader = window.loader
+const WARM = 5 // a layer used only while loading
 // let the preloader draw between the heavy steps
 const breathe = () => new Promise(r => setTimeout(r, 24))
 
@@ -28,9 +31,9 @@ async function start() {
   const nav = buildNav(calm)
   let renderer
   try {
-    renderer = new THREE.WebGLRenderer({ canvas: document.getElementById('room'), antialias: true, powerPreference: 'high-performance' })
+    renderer = new THREE.WebGLRenderer({ canvas: document.getElementById('room'), antialias: false, powerPreference: 'high-performance' })
   } catch {
-    tour.drop()
+    loader.drop()
     document.documentElement.classList.add('no-3d')
     return
   }
@@ -46,24 +49,27 @@ async function start() {
 
   renderer.shadowMap.enabled = true
   renderer.shadowMap.type = THREE.PCFShadowMap
-  renderer.toneMapping = THREE.ACESFilmicToneMapping
-  renderer.toneMappingExposure = 0.95
+  // tone mapping happens once, at the end of the frame, in render.js
+  renderer.toneMapping = THREE.NoToneMapping
+  renderer.debug.checkShaderErrors = import.meta.env.DEV
+  bakeSurfaces(renderer)
   renderer.setClearColor('#0a0705')
   // three places, each with its own lights: the hostel front, the stairs, the room
   const scene = new THREE.Scene()
   const camera = new THREE.PerspectiveCamera(FOV, 1, 0.1, 260)
-  tour.to(0.12)
+  loader.to(0.12)
   await breathe()
-  const yard = buildYard()
-  tour.to(0.24)
+  const yard = buildYard(renderer)
+  loader.to(0.24)
   await breathe()
   const hall = buildHall()
-  tour.to(0.34)
+  loader.to(0.34)
   await breathe()
   const room = buildRoom(scene)
   const { bedroom, books, letter } = room.animated
-  scene.updateMatrixWorld(true)
-  tour.to(0.5)
+  ;[yard.scene, hall.scene, scene].forEach(layOut)
+  scene.traverse(o => { if (o.isLight) o.layers.enable(SPIN) })
+  loader.to(0.5)
   await breathe()
 
   // ---------- shots: what to frame, from which direction, and how large it is ----------
@@ -109,19 +115,24 @@ async function start() {
   let vh = 0
   let pageH = 0
   let quality = 1
+  const pipe = buildPipe(renderer)
   function resolution() {
-    renderer.setPixelRatio(Math.min(devicePixelRatio, vw < 800 ? 1.75 : 1.6) * quality)
+    // the canvas always has the screen's own pixels, up to about 1440p
+    const dpr = Math.min(devicePixelRatio, 2, Math.sqrt((vw < 800 ? 2.2e6 : 3.8e6) / (vw * vh)))
+    renderer.setPixelRatio(dpr)
     renderer.setSize(vw, vh, false)
+    pipe.size(vw * dpr, vh * dpr)
   }
   // drop resolution in small steps if this machine can't hold about 40 fps
   let slow = 0
+  let stirred = 0 // frames left to draw after something was clicked
   function watchSpeed(gap) {
     if (gap > 0.2) return // tab was in the background
     slow = gap > 0.026 ? slow + 1 : Math.max(0, slow - 1)
-    if (slow > 40 && quality > 0.55) {
-      quality -= 0.13
+    if (slow > 40 && quality > 0.5) {
+      quality -= 0.1
       slow = 0
-      resolution()
+      pipe.setQuality(quality)
     }
   }
   function layout() {
@@ -171,7 +182,7 @@ async function start() {
     state.k = i < sections.length - 1 ? c01((y - s.top - s.hold) / (sections[i + 1].top - s.top - s.hold)) : 0
   }
   const indexOf = n => sections.findIndex(s => s.name === n)
-  const [YARD, CLIMB, ROOM, DESK, WALL, SIGN, PAD, NIGHT, PAPER, BOOKS] = ['yard', 'climb', 'room', 'desk', 'wall', 'sign', 'pad', 'night', 'paper', 'books'].map(indexOf)
+  const [YARD, CLIMB, ROOM, DESK, WALL, SIGN, PAD, NIGHT, PAPER, BOOKS, SHELF] = ['yard', 'climb', 'room', 'desk', 'wall', 'sign', 'pad', 'night', 'paper', 'books', 'shelf'].map(indexOf)
   // progress through one section, clamped before and after it
   const through = i => (state.i < i ? 0 : state.i > i ? 1 : state.p)
 
@@ -218,13 +229,18 @@ async function start() {
   const WAY_IN = [V(0, 1.7, 1.2), V(0, 1.6, -8)]
   sections[ROOM].aim = V(0, 0, 0)
   standing(0, sections[ROOM].pos, sections[ROOM].aim)
-  let lastT = 0
   let lastScreen = 0
   let lastPrint = -1
+  let clock = 0
   let shadowKey = ''
+  let lastView = null
+  const LOOKS = {
+    yard: { ao: 0.7, exposure: 0.86, bloom: 0.5, clear: '#7d5468' },
+    hall: { ao: 2.2, exposure: 0.85, bloom: 0.4, clear: '#0a0705' },
+    room: { ao: 1.1, exposure: 0.78, bloom: 0.5, clear: '#0a0705' }
+  }
   let drawn = ''
   let lastOwn = null
-  const IDLE = { code: 4 }
 
   function paint(target, fn, p, t) {
     target.ctx.setTransform(1, 0, 0, 1, 0, 0)
@@ -233,7 +249,9 @@ async function start() {
     target.map.needsUpdate = true
   }
 
-  function frame(t) {
+  // the idle sway and the prints only move while you do, so a view at rest can be drawn properly
+  function frame(t, still, gap) {
+    if (!still) clock += gap
     const { i, p, k } = state
     const a = sections[i]
     const b = sections[Math.min(i + 1, sections.length - 1)]
@@ -275,8 +293,8 @@ async function start() {
     }
     if (!calm.matches) {
       const near = Math.min(0.09, pos.distanceTo(aim) * 0.006)
-      pos.x += Math.sin(t * 0.45) * near
-      pos.y += Math.sin(t * 0.6 + 1) * near * 0.7
+      pos.x += Math.sin(clock * 0.45) * near
+      pos.y += Math.sin(clock * 0.6 + 1) * near * 0.7
     }
     camera.fov = a.fov + (b.fov - a.fov) * (i === YARD ? 0 : e)
     camera.position.copy(pos)
@@ -296,7 +314,7 @@ async function start() {
     const inRoom = i > CLIMB || (inHall && open > 0.0005)
     if (inRoom) {
       room.lights.lamp(lampLevel(t))
-      if (!calm.matches) bedroom.live(Math.min(0.1, t - lastT))
+      if (!calm.matches) bedroom.live(gap)
       bedroom.shut.visible = i > CLIMB
     }
     // stepping out of the daylight and into the stairwell
@@ -309,8 +327,10 @@ async function start() {
     // the letter leaves the desk on the way to the last section, then opens
     const lift = i === NIGHT ? span(k, 0.15, 0.95) : i === PAPER ? 1 : 0
     letter.update(calm.matches ? Math.round(lift) : lift, i === PAPER ? (calm.matches ? 1 : span(p, 0.02, 0.5)) : 0)
-    if (books.update(through(BOOKS), calm.matches ? 9 : Math.min(0.1, t - lastT))) room.lights.shadowsDirty()
-    lastT = t
+    if (books.update(through(BOOKS), calm.matches ? 9 : gap)) {
+      room.lights.shadowsDirty()
+      stirred = 3
+    }
     const pads = through(PAD)
     const flips = span(pads, 0.26, 0.42) + span(pads, 0.6, 0.76)
     room.animated.pages.forEach((g, n) => (g.rotation.x = n < 2 ? -ease(c01(flips - n)) * 2.9 : 0))
@@ -330,23 +350,19 @@ async function start() {
     const follows = own.screen ? ownP.toFixed(3) : ''
     const now = program + follows
     // Sending a repainted screen to the GPU is the costliest thing in a frame. So: at most
-    // 20 a second while its content follows the scroll, a few a second for the programs
-    // that move on their own, and otherwise not at all.
-    // Nothing moves on its own while the camera is travelling.
-    const idle = calm.matches || k > 0 ? 0 : IDLE[program] || 0
-    const wait = now !== drawn ? 1 / 20 : idle ? 1 / idle : Infinity
+    // 20 a second while its content follows the scroll, and otherwise not at all.
+    const wait = now !== drawn ? 1 / 20 : Infinity
     const repaint = inRoom && (own !== lastOwn || t - lastScreen > wait)
     if (repaint) {
       lastOwn = own
       drawn = now
       lastScreen = t
-      const time = calm.matches ? 0 : t
-      paint(room.main, MAIN[program], ownP, time)
+      paint(room.main, MAIN[program], ownP, calm.matches ? 0 : clock)
     }
 
     // the prints move like stop-motion, one print at a time
-    const step = Math.floor(t * 8)
-    if (!calm.matches && !repaint && step !== lastPrint && (i === WALL || b === sections[WALL])) {
+    const step = Math.floor(clock * 8)
+    if (!calm.matches && !still && !repaint && step !== lastPrint && (i === WALL || b === sections[WALL])) {
       lastPrint = step
       room.prints[step % room.prints.length].draw(step)
     }
@@ -361,14 +377,20 @@ async function start() {
     const shadeB = i >= ROOM ? 1 : 0
     scrim.style.opacity = (shadeA + (shadeB - shadeA) * e).toFixed(3)
     camera.updateProjectionMatrix()
-    if (inYard) return renderer.render(yard.scene, camera)
-    if (!inHall) return renderer.render(scene, camera)
-    renderer.render(hall.scene, camera)
-    if (!inRoom) return
-    // the room, seen through its open door
-    renderer.autoClear = false
-    renderer.render(scene, camera)
-    renderer.autoClear = true
+    // one flat mirror at a time: the corridor floor, the desk or the dresser's mirror
+    const at = n => (inHall ? hall : n === SHELF ? bedroom : n > ROOM ? room : null)
+    const glass = at(e > 0.5 ? Math.min(i + 1, sections.length - 1) : i)?.reflect
+    const both = i > ROOM && at(i) === at(Math.min(i + 1, sections.length - 1))
+    ;[hall, bedroom, room].forEach(({ reflect: r }) => (r.mat.userData.u.reflectK.value = r !== glass ? 0 : both || inHall ? 1 : ease(Math.abs(e * 2 - 1))))
+    const view = inYard
+      ? { ...LOOKS.yard, scenes: [yard.scene], lamps: yard.lamps, over: calm.matches ? null : yard.air }
+      : inHall
+        ? { ...LOOKS.hall, scenes: inRoom ? [hall.scene, scene] : [hall.scene], spin: inRoom ? bedroom.rotor : null, lamps: [...hall.lamps, ...(inRoom ? room.lamps : [])], reflect: glass }
+        : { ...LOOKS.room, scenes: [scene], spin: bedroom.rotor, lamps: room.lamps, reflect: glass }
+    lastView = view
+    if (still && !repaint) pipe.hold(view, camera, gap)
+    else pipe.move(view, camera)
+    return repaint
   }
 
   // Text and camera share one smoothed scroll position. Text builds up just before a section starts and is complete soon after.
@@ -387,29 +409,77 @@ async function start() {
   let before = performance.now()
   layout()
   // Draw everything once, unseen, so that every texture and shader is ready and nothing
-  // stutters later. In small steps, so the preloader keeps moving.
-  const places = [[yard.scene, 0.6], [hall.scene, 0.72], [scene, 0.9]]
-  for (const [place, done] of places) {
+  // stutters later. In small steps, so the preloader keeps moving. The first drawing of each
+  // place is from its middle and in every direction: that becomes the light bouncing round it.
+  const places = [
+    [yard.scene, 0.8, V(0, 3, 14), [], LOOKS.yard],
+    [hall.scene, 0.86, V(-13, 4, 7.5), [], LOOKS.hall],
+    [scene, 0.96, V(5, 3.2, 6), [bedroom.lamp], LOOKS.room]
+  ]
+  room.lights.lamp(1)
+  // compile every shader side by side; the windows keep coming on meanwhile
+  let share = 0.5
+  const creep = setInterval(() => loader.to((share = Math.min(0.76, share + 0.011))), 110)
+  const dark = noSurroundings(renderer)
+  renderer.setRenderTarget(pipe.targets.fast)
+  const compiled = places.map(([place]) => {
+    place.environment = dark
+    return Promise.race([renderer.compileAsync(place, camera).catch(() => {}), new Promise(r => setTimeout(r, 15000))])
+  })
+  renderer.setRenderTarget(null)
+  await finishBakes(renderer, breathe)
+  await Promise.all(compiled)
+  clearInterval(creep)
+  for (const [place, done, middle, hide, { clear }] of places) {
     const hidden = []
     const maps = new Set()
+    const kinds = new Map() // one mesh for each material
+    const lamps = []
+    renderer.setClearColor(clear, 1)
     place.traverse(o => {
-      if (o.isMesh) o.frustumCulled = false
+      if (o.isLight) lamps.push(o)
+      if (o.isMesh) {
+        o.frustumCulled = false
+        kinds.set(o.material, o)
+      }
       if (!o.visible) hidden.push(o)
       if (o.material?.map) maps.add(o.material.map)
     })
-    hidden.forEach(o => (o.visible = true))
-    camera.position.copy(sections[DESK].pos)
-    camera.lookAt(SHOTS.desk.t)
-    await Promise.race([renderer.compileAsync(place, camera).catch(() => {}), new Promise(r => setTimeout(r, 6000))])
     let n = 0
     for (const m of maps) {
       renderer.initTexture(m)
-      if (++n % 4 === 0) await breathe()
+      if (++n % 2 === 0) await breathe()
     }
+    camera.position.copy(sections[DESK].pos)
+    camera.lookAt(SHOTS.desk.t)
+    camera.updateMatrixWorld()
+    // a few materials at a time first, since the card takes longest over each one's first use
+    const some = camera.clone()
+    some.layers.set(WARM)
+    lamps.forEach(l => l.layers.enable(WARM))
+    const each = [...kinds.values()]
+    const show = () => hidden.forEach(o => (o.visible = true))
+    const hideAgain = () => hidden.forEach(o => (o.visible = false))
+    for (let k = 0; k < each.length; k += 7) {
+      const few = each.slice(k, k + 7)
+      show()
+      few.forEach(o => o.layers.enable(WARM))
+      renderer.setRenderTarget(pipe.targets.fast)
+      renderer.render(place, some)
+      renderer.setRenderTarget(null)
+      few.forEach(o => o.layers.disable(WARM))
+      hideAgain()
+      await breathe()
+    }
+    lamps.forEach(l => { if (l.shadow) l.shadow.needsUpdate = true })
+    await surroundings(renderer, place, middle, hide, breathe)
+    show()
+    renderer.setRenderTarget(pipe.targets.fast)
     renderer.render(place, camera)
+    renderer.setRenderTarget(null)
     place.traverse(o => { if (o.isMesh) o.frustumCulled = true })
-    hidden.forEach(o => (o.visible = false))
-    tour.to(done)
+    hideAgain()
+    loader.to(done)
     await breathe()
   }
   await Promise.all([page, pages])
@@ -419,12 +489,12 @@ async function start() {
   const pixel = new Uint8Array(4)
   const times = Array.from({ length: 6 }, () => {
     const from = performance.now()
-    renderer.render(scene, camera)
+    pipe.move({ ...LOOKS.room, scenes: [scene], reflect: room.reflect }, camera)
     gl.readPixels(0, 0, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, pixel)
     return performance.now() - from
   }).sort((a, b) => a - b)
-  quality = Math.min(1, Math.max(0.6, Math.sqrt(14 / times[2])))
-  resolution()
+  quality = Math.min(1, Math.max(0.55, Math.sqrt(20 / times[2])))
+  pipe.setQuality(quality)
   // eased wheel scrolling; touch keeps the phone's own momentum
   const lenis = calm.matches ? null : new Lenis({ lerp: 0.085, wheelMultiplier: 0.9, autoRaf: false })
   if (lenis) nav.setTravel((top, now) => {
@@ -437,7 +507,7 @@ async function start() {
     go: nav.go,
     // scroll to where this book faces you
     goBook: n => nav.to(sections[BOOKS].top + sections[BOOKS].hold * ((n + 0.5) / TITLES.length)),
-    onPoke: () => [room.lights, bedroom, yard, hall].forEach(l => l.shadowsDirty()),
+    onPoke: () => { stirred = 3; [room.lights, bedroom, yard, hall].forEach(l => l.shadowsDirty()) },
     current: () => {
       const { i, p, k } = state
       const n = k > 0.5 ? i + 1 : i
@@ -447,31 +517,48 @@ async function start() {
   const readButton = document.querySelector('.read')
   readButton.addEventListener('click', () => books.toggle(books.active()))
   let shown = -1
+  let rest = 0 // frames since anything last moved
   function tick(ms) {
     lenis?.raf(ms)
     const dt = Math.min(0.1, (ms - before) / 1000)
-    watchSpeed((ms - before) / 1000)
+    if (rest < 3) watchSpeed((ms - before) / 1000)
     before = ms
     const y = scrollY
     smooth = calm.matches || Math.abs(y - smooth) < 0.3 ? y : smooth + (y - smooth) * (1 - Math.exp(-dt * 11))
     locate(smooth)
     revealCopy(smooth, ms)
     nav.update(smooth)
-    frame(ms / 1000)
+    rest = smooth !== shown || stirred > 0 || ms / 1000 - teased < 1 ? 0 : rest + 1
+    stirred--
+    if (frame(ms / 1000, rest > 3, dt)) rest = 0
     interact.update(ms, smooth !== shown)
     const say = books.isOpen(books.active()) ? 'Close the book' : 'Open the book'
     if (readButton.textContent !== say) readButton.textContent = say
     shown = smooth
   }
-  renderer.setAnimationLoop(tick)
   lenis?.stop()
-  tour.end().then(() => {
+  // the first real frames happen behind the preloader, then nothing is drawn until it lifts,
+  // so that its closing panel has the graphics card to itself
+  for (let n = 0; n < 5; n++) {
+    tick(performance.now())
+    await breathe()
+  }
+  loader.end().then(() => {
     born = 0
+    before = performance.now()
     lenis?.start()
+    renderer.setAnimationLoop(tick)
   })
-  new ResizeObserver(layout).observe(document.body)
-  addEventListener('resize', layout)
-  if (import.meta.env.DEV) window.__room = { renderer, scene, yard, hall, bedroom, camera, room, sections, state, SHOTS, layout, lenis, tick, quality: () => quality, pick: interact.pick, settle: () => (smooth = scrollY) }
+  const fit = () => { layout(); stirred = 3 }
+  new ResizeObserver(fit).observe(document.body)
+  addEventListener('resize', fit)
+  if (import.meta.env.DEV) window.__room = { settled: () => pipe.settle(lastView, camera), pipe, LOOKS, renderer, scene, yard, hall, bedroom, camera, room, sections, state, SHOTS, layout, lenis, tick, quality: () => quality, pick: interact.pick, settle: () => (smooth = scrollY) }
 }
 
-start()
+start().catch(e => {
+  // something broke while loading: the plain page is better than an endless preloader
+  loader.drop()
+  document.documentElement.classList.remove('live')
+  document.documentElement.classList.add('no-3d')
+  throw e
+})
