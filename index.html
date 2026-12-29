@@ -11,131 +11,28 @@
     <link rel="stylesheet" href="/src/style.css" />
   </head>
   <body>
-    <!-- Preloader: one giant counter whose numerals thicken from hairline to black as the site
-         loads, then an ink panel rises with one line on it and the gate lifts. The counter is
-         drawn in a worker, because building the 3D scene keeps this thread busy for long
-         stretches and it would stutter here. Inline, so it is there at once. -->
-    <div class="wsp" data-phase="load" role="progressbar" aria-label="Loading" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0">
-      <canvas aria-hidden="true"></canvas>
-      <div class="wsp-panel" aria-hidden="true"><p class="wsp-line">Set in motion.</p></div>
+    <!-- Preloader: one line of text and a thin bar. The bar only moves by a CSS transform
+         transition, so it keeps gliding while building the 3D scene holds this thread up.
+         Inline, so it is there at once. -->
+    <div class="wait" role="progressbar" aria-label="Loading" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0">
+      <p>Wait, good things take time.</p>
+      <i></i>
     </div>
     <script>
       (() => {
-        // self-contained, so the same code can run in the worker or, in old browsers, here
-        const counter = (canvas, first, say) => {
-          const INK = '#151412'
-          const MONO = '"JetBrains Mono", "SF Mono", ui-monospace, Menlo, Consolas, monospace'
-          const TICKS = 40
-          const x = canvas.getContext('2d')
-          const next = self.requestAnimationFrame ? f => self.requestAnimationFrame(f) : f => setTimeout(() => f(performance.now()), 16)
-          const clamp = (a, v, b) => Math.min(b, Math.max(a, v))
-          let { w, h, dpr, calm, font } = first
-          let real = 0 // share of the loading that is done, in percent
-          let shown = 0
-          let ended = false
-          let face = false
-          let last = performance.now()
-          let told = -1
-          const size = () => {
-            canvas.width = Math.round(w * dpr)
-            canvas.height = Math.round(h * dpr)
-          }
-          size()
-          const inter = new FontFace('Count', `url(${font})`, { weight: '100 900' })
-          inter.load().then(() => (self.fonts || document.fonts).add(inter), () => {}).then(() => (face = true))
-          // small caps line, spaced out by hand; right: x is its right edge
-          const line = (text, px, y, right) => {
-            const step = x.measureText('M').width + 2
-            const from = right ? px - text.length * step + 2 : px
-            for (let i = 0; i < text.length; i++) x.fillText(text[i], from + i * step, y)
-          }
-          const draw = () => {
-            const weight = Math.round(100 + 8 * shown)
-            const pad = clamp(18, w * 0.032, 40)
-            const top = clamp(18, w * 0.032, 34)
-            x.setTransform(dpr, 0, 0, dpr, 0, 0)
-            x.clearRect(0, 0, w, h)
-            x.fillStyle = INK
-            x.textBaseline = 'alphabetic'
-            x.font = `500 10px ${MONO}`
-            line('HARIS FAROOQ', pad, top + 11)
-            x.globalAlpha = 0.55
-            line(`WGHT ${weight}`, w - pad, top + 11, true)
-            x.font = `400 10px ${MONO}`
-            line('LOADING ROOM 105', pad, top + 49)
-            x.globalAlpha = 0.18
-            x.fillRect(pad, top + 22, w - pad * 2, 1 / dpr)
-            const rail = Math.min(w * 0.46, 520)
-            for (let i = 0; i <= TICKS; i++) {
-              const tall = i % 10 ? 5 : 11
-              x.globalAlpha = 0.2 + 0.8 * clamp(0, (shown / 100) * TICKS - i + 1, 1)
-              x.fillRect(Math.round(w - pad - rail + (i * (rail - 1)) / TICKS), top + 49 - tall, 1, tall)
-            }
-            x.globalAlpha = 1
-            if (!face) return
-            const px = Math.min(h * 0.7, w * 0.43)
-            x.font = `${weight} ${px}px Count, "Helvetica Neue", system-ui, sans-serif`
-            const cell = x.measureText('0').width
-            const step = cell + px * (-0.02 - 0.06 * (shown / 100))
-            const left = clamp(6, w * 0.014, 22)
-            const text = String(Math.floor(shown)).padStart(3, '0')
-            for (let i = 0; i < 3; i++) x.fillText(text[i], left + i * step + (cell - x.measureText(text[i]).width) / 2, h + px * 0.03)
-          }
-          const tick = now => {
-            const dt = clamp(0, (now - last) / 1000, 0.1)
-            last = now
-            // follow the real loading, and keep edging on a little while a long step runs
-            const edge = shown + dt * 5
-            if (real > edge) shown += Math.max(dt * 5, (real - shown) * (calm ? 1 : 1 - Math.exp(-dt * (ended ? 7 : 2.6))))
-            else shown = Math.max(shown, Math.min(real + 12, 97, edge))
-            if (ended && shown > 99.6) shown = 100
-            shown = Math.min(100, shown)
-            draw()
-            if (Math.floor(shown) !== told) say((told = Math.floor(shown)))
-            if (shown < 100) next(tick)
-          }
-          next(tick)
-          return m => {
-            if (m.w) { ;({ w, h } = m); size(); draw() }
-            if (m.real) real = Math.max(real, m.real)
-            if (m.end) { real = 100; ended = true }
-          }
-        }
-
-        const el = document.querySelector('.wsp')
-        const canvas = el.querySelector('canvas')
+        const el = document.querySelector('.wait')
+        const bar = el.querySelector('i')
         const root = document.documentElement
-        const calm = matchMedia('(prefers-reduced-motion: reduce)').matches
-        const first = { w: innerWidth, h: innerHeight, dpr: Math.min(2, devicePixelRatio || 1), calm, font: document.querySelector('link[as="font"]').href }
         root.classList.add('loading')
-        let full
-        const say = n => {
-          el.setAttribute('aria-valuenow', n)
-          if (n >= 100) full()
-        }
-        let tell
-        let worker
-        try {
-          const code = `const counter = ${counter}
-let on
-onmessage = ({ data: m }) => { if (m.canvas) on = counter(m.canvas, m, n => postMessage(n)); else on(m) }`
-          worker = new Worker(URL.createObjectURL(new Blob([code], { type: 'text/javascript' })))
-          const off = canvas.transferControlToOffscreen()
-          worker.postMessage({ ...first, canvas: off }, [off])
-          worker.onmessage = e => say(e.data)
-          tell = m => worker.postMessage(m)
-        } catch {
-          worker?.terminate()
-          worker = null
-          tell = counter(canvas, first, say)
-        }
-        const fit = () => tell({ w: innerWidth, h: innerHeight })
-        addEventListener('resize', fit)
+        let real = 0
         let gone = false
+        const show = v => {
+          real = Math.max(real, Math.min(1, v))
+          bar.style.setProperty('--done', real)
+          el.setAttribute('aria-valuenow', Math.round(real * 100))
+        }
         const away = () => {
           gone = true
-          removeEventListener('resize', fit)
-          worker?.terminate()
           el.remove()
           root.classList.remove('loading')
         }
@@ -148,27 +45,25 @@ onmessage = ({ data: m }) => { if (m.canvas) on = counter(m.canvas, m, n => post
           to: v => {
             clearTimeout(giveUp)
             root.classList.remove('no-3d')
-            tell({ real: Math.min(1, v) * 100 })
+            show(v)
           },
-          // resolves when the gate starts to lift
+          // resolves when the page starts to show
           end: () => new Promise(lift => {
             if (gone) return lift()
-            full = () => {
-              el.dataset.phase = 'panel'
-              setTimeout(() => {
-                el.dataset.phase = 'lift'
-                root.classList.remove('loading')
-                lift()
-                setTimeout(away, 800)
-              }, (calm ? 0 : 900) + 900)
-            }
-            tell({ end: true })
+            el.classList.add('full')
+            show(1)
+            setTimeout(() => {
+              el.classList.add('lift')
+              root.classList.remove('loading')
+              lift()
+              setTimeout(away, 800)
+            }, 550)
           }),
           drop: () => { clearTimeout(giveUp); away() }
         }
       })()
     </script>
-    <noscript><style>.wsp { display: none }</style></noscript>
+    <noscript><style>.wait { display: none }</style></noscript>
     <a class="skip" href="#contact">Skip to contact</a>
     <nav class="nav" aria-label="Main">
       <a class="home" href="#start">Haris Farooq</a>
@@ -254,14 +149,7 @@ onmessage = ({ data: m }) => { if (m.canvas) on = counter(m.canvas, m, n => post
         <div class="copy">
           <h2>GIKI Chess Club.</h2>
           <p class="role">Founder and President</p>
-          <p>170+ members, training every week.</p>
-        </div>
-      </section>
-
-      <section id="chess" data-shot="wall" style="--len: 110">
-        <div class="copy">
-          <h2>The wall.</h2>
-          <p>Best result so far: runner-up among 250+ players.</p>
+          <p>170+ members, training every week. My best result: runner-up among 250+ players.</p>
         </div>
       </section>
 

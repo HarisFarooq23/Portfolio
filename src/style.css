@@ -22,29 +22,24 @@ body {
 .veil { position: fixed; inset: 0; background: #14110f; opacity: 0; pointer-events: none; }
 .sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
 
-/* preloader: weight sweep */
+/* preloader */
 .loading, .loading body { overflow: hidden; }
-.wsp {
-  --sheet: #f1eee8; --ink: #151412;
-  position: fixed; inset: 0; z-index: 9; overflow: hidden; container-type: size;
-  background: var(--sheet); color: var(--ink); cursor: default;
-  transition: opacity 700ms cubic-bezier(.65, 0, .35, 1), visibility 0s linear 700ms;
+.wait {
+  position: fixed; inset: 0; z-index: 9; display: grid; place-content: center; justify-items: center; gap: 1.6rem;
+  padding: var(--edge); background: var(--night); text-align: center; cursor: default;
+  transition: opacity 700ms ease, visibility 0s linear 700ms;
 }
-.wsp[data-phase="lift"] { opacity: 0; visibility: hidden; pointer-events: none; }
-.wsp canvas { position: absolute; inset: 0; width: 100%; height: 100%; display: block; }
-.wsp-panel {
-  position: absolute; inset: 0; display: grid; place-content: center; background: var(--ink); color: var(--sheet);
-  transform: translateY(101%); will-change: transform; transition: transform 900ms cubic-bezier(.76, 0, .24, 1);
+.wait.lift { opacity: 0; visibility: hidden; pointer-events: none; }
+.wait p { font-size: clamp(1.25rem, 1rem + 1.2vw, 2rem); font-weight: 500; letter-spacing: -.02em; line-height: 1.25; }
+.wait i { position: relative; width: min(14rem, 60vw); height: 2px; border-radius: 2px; background: rgb(246 236 214 / .16); overflow: hidden; }
+.wait i::after {
+  content: ""; position: absolute; inset: 0; border-radius: inherit; background: var(--tube);
+  transform: translateX(calc((var(--done, 0) - 1) * 100%)); will-change: transform; transition: transform 1.6s cubic-bezier(.2, .6, .3, 1);
 }
-.wsp-line {
-  font: italic 400 clamp(30px, 6.4cqw, 76px)/1 "Instrument Serif", "Iowan Old Style", "Palatino Linotype", Palatino, Georgia, serif;
-  letter-spacing: -.01em; opacity: 0; transform: translateY(14px);
-  transition: opacity 600ms ease 420ms, transform 800ms cubic-bezier(.2, .7, .1, 1) 420ms;
-}
-.wsp:not([data-phase="load"]) :is(.wsp-panel, .wsp-line) { opacity: 1; transform: none; }
+.wait.full i::after { transition: transform 450ms ease-out; }
 
 .scrim::before, .scrim::after { content: ""; position: absolute; inset: 0; }
-.scrim::before { background: linear-gradient(90deg, rgb(15 11 8 / .95) 0, rgb(15 11 8 / .88) 30%, rgb(15 11 8 / 0) 55%); opacity: var(--l); }
+.scrim::before { background: linear-gradient(90deg, rgb(15 11 8 / .95) 0, rgb(15 11 8 / .88) 30%, rgb(15 11 8 / 0) var(--end, 55%)); opacity: var(--l); }
 .scrim::after { background: linear-gradient(270deg, rgb(15 11 8 / .95) 0, rgb(15 11 8 / .88) 30%, rgb(15 11 8 / 0) 55%); opacity: var(--r); }
 
 main { position: relative; }
@@ -127,7 +122,7 @@ html.lenis { height: auto; }
   .nav ul { flex: 1; justify-content: space-between; gap: 0.3rem; }
   .nav a { padding: 0.95rem 0; }
 }
-@media (prefers-reduced-motion: reduce) { .live .cue { animation: none; } .wsp-panel, .wsp-line { transition: none; } }
+@media (prefers-reduced-motion: reduce) { .live .cue { animation: none; } }
 
 @media (max-aspect-ratio: 1/1) {
   .scrim::before { background: linear-gradient(0deg, rgb(15 11 8 / .96) 0, rgb(15 11 8 / .9) 36%, rgb(15 11 8 / 0) 60%); opacity: 1; }

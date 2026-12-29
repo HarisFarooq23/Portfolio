@@ -9,6 +9,7 @@ import { span, lerp } from './kit.js'
 import { PAPER as LETTER } from './letter.js'
 import { BOOKS as TITLES } from './books.js'
 import { MAIN, W, H, loadPages } from './screens.js'
+import { buildSharp } from './sharp.js'
 import { bakeSurfaces, finishBakes, layOut } from './surface.js'
 import { buildPipe, surroundings, noSurroundings, SPIN } from './render.js'
 import { splitCopy } from './text.js'
@@ -81,7 +82,6 @@ async function start() {
     room: { centre: true, fov: [56, 80] },
     desk: { t: V(0, 2.0, -1), d: V(0.2, 0.2, 1), w: 12.6, h: 8, max: 16.5, pan: [-2.3, 2.6, 0] },
     screen: { t: at(room.main.mesh), d: facing(room.main.mesh, V(0.04, 0.02, 0)), w: 2.75, h: 2.2 },
-    wall: { t: V(-1.35, 3.05, -2.9), d: V(0.12, -0.02, 1), w: 7.8, h: 3.2, max: 13, pan: [-2.7, 2.3, 0.35] },
     sign: { t: V(3.5, 1.5, -1.6), d: V(-0.08, 0.15, 1), w: 4.7, h: 4.9 },
     pad: { t: at(room.pad).add(V(0.12, 0.1, 0)), d: V(0.2, 1.15, 0.75), w: 2.0, h: 2.1 },
     books: { t: V(2.05, 7.15, 0), d: V(0.02, -0.05, 1), w: 5.4, h: 3.5 },
@@ -182,7 +182,7 @@ async function start() {
     state.k = i < sections.length - 1 ? c01((y - s.top - s.hold) / (sections[i + 1].top - s.top - s.hold)) : 0
   }
   const indexOf = n => sections.findIndex(s => s.name === n)
-  const [YARD, CLIMB, ROOM, DESK, WALL, SIGN, PAD, NIGHT, PAPER, BOOKS, SHELF] = ['yard', 'climb', 'room', 'desk', 'wall', 'sign', 'pad', 'night', 'paper', 'books', 'shelf'].map(indexOf)
+  const [YARD, CLIMB, ROOM, DESK, SIGN, PAD, NIGHT, PAPER, BOOKS, SHELF] = ['yard', 'climb', 'room', 'desk', 'sign', 'pad', 'night', 'paper', 'books', 'shelf'].map(indexOf)
   // progress through one section, clamped before and after it
   const through = i => (state.i < i ? 0 : state.i > i ? 1 : state.p)
 
@@ -234,6 +234,7 @@ async function start() {
   let clock = 0
   let shadowKey = ''
   let lastView = null
+  const sharp = buildSharp({ screen: room.main, letter })
   const LOOKS = {
     yard: { ao: 0.7, exposure: 0.86, bloom: 0.5, clear: '#7d5468' },
     hall: { ao: 2.2, exposure: 0.85, bloom: 0.4, clear: '#0a0705' },
@@ -320,7 +321,7 @@ async function start() {
     // stepping out of the daylight and into the stairwell
     const dim = calm.matches ? 0 : inYard ? span(k, 0.84, 1) : inHall ? 1 - span(p, 0, 0.07) : 0
     veil.style.opacity = dim.toFixed(3)
-    const knightP = ease(c01(through(WALL) * 1.7))
+    const knightP = ease(c01(through(SIGN) * 1.7))
     room.animated.knight.scale.z = 0.01 + knightP * 1.7
     const kingP = through(SIGN)
     room.animated.king(kingP)
@@ -362,7 +363,7 @@ async function start() {
 
     // the prints move like stop-motion, one print at a time
     const step = Math.floor(clock * 8)
-    if (!calm.matches && !still && !repaint && step !== lastPrint && (i === WALL || b === sections[WALL])) {
+    if (!calm.matches && !still && !repaint && step !== lastPrint && i === DESK) {
       lastPrint = step
       room.prints[step % room.prints.length].draw(step)
     }
@@ -371,6 +372,9 @@ async function start() {
 
     const right = (a.right ? 1 : 0) + ((b.right ? 1 : 0) - (a.right ? 1 : 0)) * e
     scrim.style.setProperty('--r', right.toFixed(3))
+    // the shade stops short of anything there is to read
+    const ends = s => (s.name === 'screen' ? 45 : s.name === 'paper' ? 41 : 55)
+    scrim.style.setProperty('--end', `${(ends(a) + (ends(b) - ends(a)) * e).toFixed(1)}%`)
     scrim.style.setProperty('--l', (1 - right).toFixed(3))
     // the way in stays clear: the shade behind the text starts at the desk
     const shadeA = i > ROOM ? 1 : 0
@@ -386,7 +390,7 @@ async function start() {
       ? { ...LOOKS.yard, scenes: [yard.scene], lamps: yard.lamps, over: calm.matches ? null : yard.air }
       : inHall
         ? { ...LOOKS.hall, scenes: inRoom ? [hall.scene, scene] : [hall.scene], spin: inRoom ? bedroom.rotor : null, lamps: [...hall.lamps, ...(inRoom ? room.lamps : [])], reflect: glass }
-        : { ...LOOKS.room, scenes: [scene], spin: bedroom.rotor, lamps: room.lamps, reflect: glass }
+        : { ...LOOKS.room, scenes: [scene], spin: bedroom.rotor, lamps: room.lamps, reflect: glass, sharp: i >= DESK ? sharp : null }
     lastView = view
     if (still && !repaint) pipe.hold(view, camera, gap)
     else pipe.move(view, camera)
@@ -489,7 +493,7 @@ async function start() {
   const pixel = new Uint8Array(4)
   const times = Array.from({ length: 6 }, () => {
     const from = performance.now()
-    pipe.move({ ...LOOKS.room, scenes: [scene], reflect: room.reflect }, camera)
+    pipe.move({ ...LOOKS.room, scenes: [scene], reflect: room.reflect, sharp }, camera)
     gl.readPixels(0, 0, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, pixel)
     return performance.now() - from
   }).sort((a, b) => a - b)
@@ -538,7 +542,7 @@ async function start() {
   }
   lenis?.stop()
   // the first real frames happen behind the preloader, then nothing is drawn until it lifts,
-  // so that its closing panel has the graphics card to itself
+  // so that it can fill its bar and fade without competing for the graphics card
   for (let n = 0; n < 5; n++) {
     tick(performance.now())
     await breathe()

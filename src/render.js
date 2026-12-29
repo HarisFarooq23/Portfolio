@@ -261,6 +261,7 @@ export function buildPipe(renderer) {
     u.bloom.value = view.bloom ?? 0.5
     renderer.setRenderTarget(null)
     end.render(renderer)
+    view.sharp?.draw(renderer, camera, (u.still.value > 0.5 ? slow : fast).depthTexture, W, H)
     if (view.over) {
       renderer.autoClear = false
       renderer.render(view.over, camera)
