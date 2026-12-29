@@ -10,7 +10,7 @@ import { PAPER as LETTER } from './letter.js'
 import { BOOKS as TITLES } from './books.js'
 import { MAIN, W, H, loadPages } from './screens.js'
 import { buildSharp } from './sharp.js'
-import { bakeSurfaces, finishBakes, layOut } from './surface.js'
+import { bakeSurfaces, finishBakes, layOut, phone } from './surface.js'
 import { buildPipe, surroundings, noSurroundings, SPIN } from './render.js'
 import { splitCopy } from './text.js'
 import { buildNav } from './nav.js'
@@ -19,6 +19,7 @@ import resumePage from './resume.webp'
 
 const FOV = 35
 const calm = matchMedia('(prefers-reduced-motion: reduce)')
+const touch = matchMedia('(pointer: coarse)')
 const V = (x, y, z) => new THREE.Vector3(x, y, z)
 const c01 = v => Math.min(1, Math.max(0, v))
 const ease = t => t * t * (3 - 2 * t)
@@ -87,11 +88,21 @@ async function start() {
     books: { t: V(2.05, 7.15, 0), d: V(0.02, -0.05, 1), w: 5.4, h: 3.5 },
     shelf: { t: V(20, 1.25, 13.5), d: V(-1, 0.2, -0.16), w: 5.4, h: 4.6 },
     night: { t: V(0.3, 1.5, -0.4), d: V(0.32, 0.17, 1), w: 6.4, h: 4.8, max: 15 },
+    drawer: { t: V(3.85, -1.55, 3.9), d: V(-0.2, 1.7, 1), w: 4.3, h: 4 },
     paper: { t: letter.UP.clone(), d: V(0, 0, 1), w: LETTER.w * 1.12, h: LETTER.h * 1.1, read: true }
   }
   const page = new THREE.TextureLoader().loadAsync(resumePage).then(map => {
     map.colorSpace = THREE.SRGBColorSpace
     map.anisotropy = 8
+    if (phone) {
+      const c = document.createElement('canvas')
+      c.width = 1200
+      c.height = Math.round((1200 * map.image.height) / map.image.width)
+      const x = c.getContext('2d')
+      x.imageSmoothingQuality = 'high'
+      x.drawImage(map.image, 0, 0, c.width, c.height)
+      map.image = c
+    }
     letter.front(map)
     renderer.initTexture(map) // upload now, not when the letter first opens
   }).catch(() => {})
@@ -139,7 +150,9 @@ async function start() {
     const canvas = renderer.domElement
     const w = canvas.clientWidth
     const h = canvas.clientHeight
-    pageH = innerHeight
+    // on touch, not innerHeight: that changes whenever the address bar slides away, which would
+    // make the camera jump in the middle of a swipe
+    pageH = touch.matches ? sections[0].el.offsetHeight / (1 + parseFloat(sections[0].el.style.getPropertyValue('--len')) / 100) : innerHeight
     if (w !== vw || h !== vh) {
       vw = w
       vh = h
@@ -182,7 +195,7 @@ async function start() {
     state.k = i < sections.length - 1 ? c01((y - s.top - s.hold) / (sections[i + 1].top - s.top - s.hold)) : 0
   }
   const indexOf = n => sections.findIndex(s => s.name === n)
-  const [YARD, CLIMB, ROOM, DESK, SIGN, PAD, NIGHT, PAPER, BOOKS, SHELF] = ['yard', 'climb', 'room', 'desk', 'sign', 'pad', 'night', 'paper', 'books', 'shelf'].map(indexOf)
+  const [YARD, CLIMB, ROOM, DESK, SIGN, PAD, NIGHT, DRAWER, PAPER, BOOKS, SHELF] = ['yard', 'climb', 'room', 'desk', 'sign', 'pad', 'night', 'drawer', 'paper', 'books', 'shelf'].map(indexOf)
   // progress through one section, clamped before and after it
   const through = i => (state.i < i ? 0 : state.i > i ? 1 : state.p)
 
@@ -231,6 +244,7 @@ async function start() {
   standing(0, sections[ROOM].pos, sections[ROOM].aim)
   let lastScreen = 0
   let lastPrint = -1
+  let lastOut = ''
   let clock = 0
   let shadowKey = ''
   let lastView = null
@@ -325,9 +339,17 @@ async function start() {
     room.animated.knight.scale.z = 0.01 + knightP * 1.7
     const kingP = through(SIGN)
     room.animated.king(kingP)
-    // the letter leaves the desk on the way to the last section, then opens
-    const lift = i === NIGHT ? span(k, 0.15, 0.95) : i === PAPER ? 1 : 0
-    letter.update(calm.matches ? Math.round(lift) : lift, i === PAPER ? (calm.matches ? 1 : span(p, 0.02, 0.5)) : 0)
+    // the drawer slides open, the letter rises out of it on the way to the last section, then opens
+    const pulled = i === NIGHT ? span(k, 0.72, 1) * 0.12 : i === DRAWER ? lerp(0.12, 1, ease(span(p, 0, 0.75))) : i === PAPER ? 1 : 0
+    const out = calm.matches ? Math.round(pulled) : pulled
+    const lift = i === DRAWER ? span(k, 0.02, 0.95) : i === PAPER ? 1 : 0
+    bedroom.pull(out)
+    if (out.toFixed(3) !== lastOut) {
+      lastOut = out.toFixed(3)
+      room.lights.shadowsDirty()
+      bedroom.shadowsDirty()
+    }
+    letter.update(out, calm.matches ? Math.round(lift) : lift, i === PAPER ? (calm.matches ? 1 : span(p, 0.02, 0.5)) : 0)
     if (books.update(through(BOOKS), calm.matches ? 9 : gap)) {
       room.lights.shadowsDirty()
       stirred = 3
@@ -528,7 +550,13 @@ async function start() {
     if (rest < 3) watchSpeed((ms - before) / 1000)
     before = ms
     const y = scrollY
-    smooth = calm.matches || Math.abs(y - smooth) < 0.3 ? y : smooth + (y - smooth) * (1 - Math.exp(-dt * 11))
+    let step = (y - smooth) * (1 - Math.exp(-dt * 11))
+    // a hard flick on a phone glides through the place instead of leaping across it
+    if (touch.matches && lenis?.isScrolling !== 'smooth') {
+      const most = (pageH * 1.6 + Math.abs(y - smooth) * 0.8) * dt
+      step = Math.min(most, Math.max(-most, step))
+    }
+    smooth = calm.matches || Math.abs(y - smooth) < 0.3 ? y : smooth + step
     locate(smooth)
     revealCopy(smooth, ms)
     nav.update(smooth)
@@ -554,6 +582,17 @@ async function start() {
     renderer.setAnimationLoop(tick)
   })
   const fit = () => { layout(); stirred = 3 }
+  // The graphics card took everything back. In view: carry on as the plain page, in the same
+  // place. In the background, as phones do: load again on return.
+  renderer.domElement.addEventListener('webglcontextlost', () => {
+    renderer.setAnimationLoop(null)
+    if (document.hidden) return document.addEventListener('visibilitychange', () => location.reload(), { once: true })
+    lenis?.destroy()
+    const { el } = sections[state.i]
+    document.documentElement.classList.remove('live', 'reading')
+    document.documentElement.classList.add('no-3d')
+    el.scrollIntoView()
+  })
   new ResizeObserver(fit).observe(document.body)
   addEventListener('resize', fit)
   if (import.meta.env.DEV) window.__room = { settled: () => pipe.settle(lastView, camera), pipe, LOOKS, renderer, scene, yard, hall, bedroom, camera, room, sections, state, SHOTS, layout, lenis, tick, quality: () => quality, pick: interact.pick, settle: () => (smooth = scrollY) }

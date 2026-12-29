@@ -2,7 +2,7 @@
 // bed, jerseys, curtain, dresser and mirror, coats under the second yellow tube, fan.
 import * as THREE from 'three'
 import * as art from './art.js'
-import { surf, timber } from './surface.js'
+import { surf, timber, phone } from './surface.js'
 import { SPIN } from './render.js'
 import { V, kit, paint, surface, softDot, lerp, span, ease } from './kit.js'
 import { FLOOR, DOOR } from './hall.js'
@@ -320,12 +320,19 @@ export function buildBedroom(scene) {
 
   // ---------- desk front: one drawer with a curved handle, a door below it ----------
   const front = timber('#3a1d11', '#1a0b05', '#5a3019')
-  block(3, 1.75, 0.12, front, 3.85, -1.75, 2.92, 0.04)
+  // the resume is kept in here; the group slides out towards you
+  const drawer = group(3.85, -1.75, 2.92)
+  block(3, 1.75, 0.12, front, 0, 0, 0, 0.04, drawer)
+  const inside = timber('#a9794a', '#7a4f2a', '#c89a66')
+  block(2.7, 0.08, 2.6, inside, 0, -0.66, -1.36, 0, drawer)
+  ;[-1.31, 1.31].forEach(x => block(0.08, 1.2, 2.6, inside, x, -0.1, -1.36, 0, drawer))
+  block(2.7, 1.2, 0.08, inside, 0, -0.1, -2.62, 0, drawer)
   block(3, 2.35, 0.12, front, 3.85, -3.95, 2.92, 0.04)
+  block(0.12, 4.9, 5.7, front, 2.4, -2.72, 0, 0.02) // the cabinet's side
   const pale0 = paint('#d8c3a4')
-  tube([V(3.35, -1.9, 2.97), V(3.4, -2.0, 3.2), V(3.85, -2.12, 3.26), V(4.3, -2.0, 3.2), V(4.35, -1.9, 2.97)], 0.055, pale0)
+  tube([V(-0.5, -0.15, 0.05), V(-0.45, -0.25, 0.28), V(0, -0.37, 0.34), V(0.45, -0.25, 0.28), V(0.5, -0.15, 0.05)], 0.055, pale0, drawer)
   tube([V(2.6, -3.2, 2.97), V(2.6, -3.3, 3.2), V(2.6, -3.75, 3.24), V(2.6, -4.2, 3.2), V(2.6, -4.3, 2.97)], 0.055, pale0)
-  add(new THREE.CylinderGeometry(0.11, 0.11, 0.06, 18), metal, 3.85, -1.25, 3).rotation.x = Math.PI / 2
+  add(new THREE.CylinderGeometry(0.11, 0.11, 0.06, 18), metal, 0, 0.5, 0.08, drawer).rotation.x = Math.PI / 2
 
   // ---------- bed ----------
   const BX = 7.2
@@ -566,7 +573,7 @@ export function buildBedroom(scene) {
   key.position.set(13, 8.8, 16.2)
   key.target.position.set(12.5, -5, 2)
   key.castShadow = true
-  key.shadow.mapSize.set(2048, 2048)
+  key.shadow.mapSize.set(phone ? 1024 : 2048, phone ? 1024 : 2048)
   key.shadow.radius = 9
   key.shadow.bias = -0.001
   key.shadow.normalBias = 0.05
@@ -590,7 +597,8 @@ export function buildBedroom(scene) {
   rotor.userData.reach = new THREE.Box3().setFromObject(rotor).getBoundingSphere(new THREE.Sphere()).radius
   return {
     rotor, reflect, lamps: [{ light: key, move: (p, a, b) => { p.x += a * 7; p.y += b * 0.3 } }],
-    fan, chair: seat, curtain, jersey, jersey2, pillow, duvet, books, mirror, ball, dresser, lamp, shut,
+    pull: v => (drawer.position.z = 2.92 + v * 2.1),
+    drawer, fan, chair: seat, curtain, jersey, jersey2, pillow, duvet, books, mirror, ball, dresser, lamp, shut,
     // the fan never stops; a click gives it a push
     push: () => (speed = 6),
     live(dt) {

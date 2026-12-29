@@ -7,7 +7,7 @@
   color-scheme: dark;
 }
 * { box-sizing: border-box; margin: 0; }
-html { background: var(--night); scrollbar-width: thin; scrollbar-color: #5b4526 var(--night); }
+html { overscroll-behavior-y: none; background: var(--night); scrollbar-width: thin; scrollbar-color: #5b4526 var(--night); }
 body {
   background: var(--night);
   color: var(--paper);
@@ -43,7 +43,9 @@ body {
 .scrim::after { background: linear-gradient(270deg, rgb(15 11 8 / .95) 0, rgb(15 11 8 / .88) 30%, rgb(15 11 8 / 0) 55%); opacity: var(--r); }
 
 main { position: relative; }
-section { height: calc(100vh + var(--len) * 1vh); height: calc(100svh + var(--len) * 1svh); }
+section { height: calc(100vh + var(--len) * var(--slow, 1) * 1vh); height: calc(100svh + var(--len) * var(--slow, 1) * 1svh); }
+/* a swipe covers more ground than a wheel, so from the stairs on there is more ground */
+@media (max-aspect-ratio: 1/1), (pointer: coarse) { section:not(#start) { --slow: 1.7; } }
 .copy {
   position: sticky; top: 0;
   height: 100vh; height: 100svh;
@@ -152,7 +154,7 @@ html.lenis { height: auto; }
   dt { margin-top: 0.3em; }
   dl { gap: 0; }
 }
-.no-3d #room, .no-3d .scrim, .no-3d .veil, .no-3d [data-shot="climb"] { display: none; }
+.no-3d #room, .no-3d .scrim, .no-3d .veil, .no-3d :is([data-shot="climb"], [data-shot="drawer"]) { display: none; }
 .no-3d section { height: auto; }
 .no-3d .copy { position: static; height: auto; opacity: 1 !important; width: auto; max-width: 40rem; padding: 3rem 0; }
 .no-3d #start .copy { text-align: left; align-items: flex-start; margin-inline: var(--edge) 0; padding-top: 6rem; transform: none; }

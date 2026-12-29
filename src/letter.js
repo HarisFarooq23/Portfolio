@@ -1,6 +1,6 @@
 // The resume as a folded letter. The shader is the "Paper Fold" component: the middle third
 // swings open first, then the bottom third. Here the page's own scroll drives it, and the
-// letter starts out lying on the desk.
+// letter starts out lying in the desk's drawer.
 import * as THREE from 'three'
 import * as art from './art.js'
 import { V, span, lerp, ease } from './kit.js'
@@ -56,6 +56,7 @@ uniform sampler2D uFrontTexture;
 uniform sampler2D uBackTexture;
 uniform float uFold1;
 uniform float uFold2;
+uniform vec3 uShade;
 varying vec2 vUv;
 varying vec3 vNormal;
 varying float vCreaseDist;
@@ -68,7 +69,7 @@ void main() {
   vec3 N = normalize(front ? vNormal : -vNormal);
   float light = max(dot(N, normalize(vec3(0.4, 0.8, 2.5))), 0.0) * 0.08 + 0.94;
   float crease = mix(0.88, 1.0, smoothstep(0.0, 0.12, vCreaseDist) + (1.0 - max(uFold1, uFold2)) * 0.6 * (1.0 - smoothstep(0.0, 0.12, vCreaseDist)));
-  gl_FragColor = vec4(paper * light * crease, 0.0); // 0: already a finished colour, no tone curve
+  gl_FragColor = vec4(paper * light * crease * uShade, 0.0); // 0: already a finished colour, no tone curve
   #include <colorspace_fragment>
 }`
 
@@ -102,6 +103,7 @@ export function buildLetter(scene) {
     uProgress: { value: 0 },
     uFold1: { value: 1 },
     uFold2: { value: 1 },
+    uShade: { value: new THREE.Vector3(1, 1, 1) }, // it is dim in the drawer
     uPaperSize: { value: new THREE.Vector2(PAPER.w, PAPER.h) },
     uFrontTexture: { value: art.texture(blank[0]) },
     uBackTexture: { value: art.texture(back()) }
@@ -112,23 +114,26 @@ export function buildLetter(scene) {
   )
   mesh.frustumCulled = false
   scene.add(mesh)
-  // lying on the desk, folded, until the last section
-  const DESK = { p: V(0.95, 0.05, 2.62), r: [-Math.PI / 2, 0, 0.12], s: 0.42 }
+  // lying in the drawer, folded, until the last section
+  const DESK = { p: V(3.8, -2.32, 2.62), r: [-Math.PI / 2, 0, 0.09], s: 0.74 }
   const UP = V(0.6, 3.4, 5.2)
   return {
     mesh,
     UP,
     textures: [uniforms.uFrontTexture, uniforms.uBackTexture],
     front: map => (uniforms.uFrontTexture.value = map),
-    // lift: from the desk to in front of you. p: opening, 0 to 1
-    update(lift, p) {
+    // out: how far the drawer is open. lift: from there to in front of you. p: opening, 0 to 1
+    update(out, lift, p) {
       const f = ease(lift)
+      const up = ease(span(lift, 0, 0.8)) // clear of the drawer before it turns to face you
+      const turn = ease(span(lift, 0.2, 1))
+      uniforms.uShade.value.set(lerp(0.6, 1, up), lerp(0.47, 1, up), lerp(0.29, 1, up))
       uniforms.uFold1.value = 1 - inOut(span(p, 0.05, 0.52))
       uniforms.uFold2.value = 1 - inOut(span(p, 0.48, 0.92))
       uniforms.uProgress.value = p
       mesh.scale.setScalar(lerp(DESK.s, 1, f))
-      mesh.position.set(lerp(DESK.p.x, UP.x, f), lerp(DESK.p.y, UP.y + lerp(-0.95, 0, p), f), lerp(DESK.p.z, UP.z, f))
-      mesh.rotation.set(lerp(DESK.r[0], lerp(0.12, 0, p), f), lerp(DESK.r[1], lerp(-0.06, 0, p), f), lerp(DESK.r[2], lerp(0.02, 0, p), f))
+      mesh.position.set(lerp(DESK.p.x, UP.x, turn), lerp(DESK.p.y, UP.y + lerp(-0.95, 0, p), up), lerp(DESK.p.z + out * 2.1, UP.z, f))
+      mesh.rotation.set(lerp(DESK.r[0], lerp(0.12, 0, p), turn), lerp(DESK.r[1], lerp(-0.06, 0, p), turn), lerp(DESK.r[2], lerp(0.02, 0, p), turn))
     }
   }
 }

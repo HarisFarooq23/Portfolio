@@ -2,7 +2,7 @@
 // z = 0 and the visitor walks in from positive z.
 import * as THREE from 'three'
 import * as art from './art.js'
-import { surf, timber, bake } from './surface.js'
+import { surf, timber, bake, phone } from './surface.js'
 import { V, kit, span, ease } from './kit.js'
 
 // one unit is a metre here and a seventh of one in the room
@@ -144,7 +144,7 @@ export function buildYard(renderer) {
   sun.position.set(-30, 15, 30)
   sun.target.position.set(0, 0, 0)
   sun.castShadow = true
-  sun.shadow.mapSize.set(4096, 4096)
+  sun.shadow.mapSize.set(phone ? 2048 : 4096, phone ? 2048 : 4096)
   sun.shadow.radius = 5
   Object.assign(sun.shadow.camera, { left: -26, right: 26, top: 26, bottom: -22, near: 1, far: 90 })
   sun.shadow.bias = -0.0006

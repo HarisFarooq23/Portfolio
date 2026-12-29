@@ -42,7 +42,7 @@ export function buildSharp({ screen, letter }) {
   const from = letter.mesh.material
   const paper = twin(letter.mesh, from.vertexShader, HEAD + from.fragmentShader
     .replaceAll('texture2D(uFrontTexture, vUv).rgb', 'crisp(uFrontTexture, vUv)')
-    .replace('vec4(paper * light * crease, 0.0)', 'vec4(paper * light * crease, edge(vUv))')
+    .replace('vec4(paper * light * crease * uShade, 0.0)', 'vec4(paper * light * crease * uShade, edge(vUv))')
     .replace('bool front', 'hide();\n  bool front'), from.uniforms, THREE.DoubleSide)
   return {
     scene,

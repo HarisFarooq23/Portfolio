@@ -4,7 +4,7 @@
 import * as THREE from 'three'
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js'
 import * as art from './art.js'
-import { timber } from './surface.js'
+import { timber, phone } from './surface.js'
 import { V, kit, paint, surface, softDot } from './kit.js'
 
 export const FLOOR = -5.2
@@ -93,7 +93,7 @@ export function buildHall() {
   down.position.set(WELL.x + 5, 27, WELL.z + 6)
   down.target.position.set(WELL.x - 1, -20, WELL.z - 1)
   down.castShadow = true
-  down.shadow.mapSize.set(2048, 2048)
+  down.shadow.mapSize.set(phone ? 1024 : 2048, phone ? 1024 : 2048)
   down.shadow.bias = -0.0008
   down.shadow.normalBias = 0.05
   down.shadow.camera.near = 2

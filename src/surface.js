@@ -82,6 +82,8 @@ const LOOK = {
   lawn: { size: 18, bump: 0.8, vary: 0.9, gloss: 0.1, rim: 0 }
 }
 
+// Phones close a page that uses too much graphics memory, so theirs gets smaller images.
+export const phone = Math.min(innerWidth, innerHeight) < 600
 const maps = {}
 export const shared = {
   rimColor: { value: new THREE.Color('#ffe2b0') },
@@ -117,11 +119,10 @@ export async function finishBakes(renderer, step) {
   }
 }
 export function bakeSurfaces(renderer) {
-  const small = Math.min(innerWidth, innerHeight) < 600
   const names = Object.keys(KINDS)
   for (const k of names) {
     const { h, r, deep } = KINDS[k]
-    const S = k === 'wood' && !small ? 2048 : 1024
+    const S = phone ? 512 : k === 'wood' ? 2048 : 1024
     maps[k] = bake(renderer, S, S, `
       float height(vec2 u) { u = fract(u); ${h} }
       float rough(vec2 u, float h) { ${r} }

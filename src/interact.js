@@ -73,6 +73,7 @@ export function buildInteract({ camera, room, yard, hall, current, go, goBook, f
   add('in', room.sign, () => 'GIKI Chess Club', () => (here('sign') ? poke(room.animated.kingObject) : go('#club')))
   add('in', room.animated.kingObject, () => (here('sign') ? 'Poke the king' : 'GIKI Chess Club'), () => (here('sign') || here('night') ? poke(room.animated.kingObject) : go('#club')))
   add('in', room.pad, () => 'What I work with', () => go('#skills'))
+  add('in', bedroom.drawer, () => 'My resume', () => go('#resume'))
   add('in', room.letter.mesh, () => (here('paper') ? 'Open the PDF' : 'My resume'), () => (here('paper') ? open('/Haris_Farooq_Resume.pdf') : go('#resume')))
   const { books } = room
   books.list.forEach(({ b, wrapper }, i) => add('in', wrapper,

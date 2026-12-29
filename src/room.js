@@ -2,7 +2,7 @@
 // the back wall is z = -3, and one metre is about 7 units.
 import * as THREE from 'three'
 import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js'
-import { surf, timber } from './surface.js'
+import { surf, timber, phone } from './surface.js'
 import { boxGeo, softDot } from './kit.js'
 import * as art from './art.js'
 import { W, H } from './screens.js'
@@ -130,7 +130,7 @@ export function buildRoom(scene) {
   spot.position.set(0.6, 5.2, -1.5)
   spot.target.position.set(0, 0, 0.7)
   spot.castShadow = true
-  spot.shadow.mapSize.set(2048, 2048)
+  spot.shadow.mapSize.set(phone ? 1024 : 2048, phone ? 1024 : 2048)
   spot.shadow.bias = -0.0006
   spot.shadow.normalBias = 0.03
   spot.shadow.radius = 14
